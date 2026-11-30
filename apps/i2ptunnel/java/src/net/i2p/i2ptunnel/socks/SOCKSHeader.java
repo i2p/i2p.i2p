@@ -76,9 +76,9 @@ public class SOCKSHeader {
             return DataHelper.getUTF8(header, 5, namelen);
         }
         if (addressType == AddressType.IPV4)
-            return Addresses.toString(Arrays.copyOfRange(header, 4, 4));
+            return Addresses.toString(Arrays.copyOfRange(header, 4, 8));
         if (addressType == AddressType.IPV6)
-            return Addresses.toString(Arrays.copyOfRange(header, 4, 16));
+            return Addresses.toString(Arrays.copyOfRange(header, 4, 20));
         return null;
     }
     
