@@ -13,10 +13,11 @@ import java.net.Socket;
 import java.net.SocketException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Collections;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.StringTokenizer;
-import java.util.concurrent.ConcurrentHashMap;
 
 import net.i2p.I2PAppContext;
 import net.i2p.I2PException;
@@ -43,6 +44,7 @@ import net.i2p.util.DNSOverHTTPS;
 import net.i2p.util.EventDispatcher;
 import net.i2p.util.InternalSocket;
 import net.i2p.util.Log;
+import net.i2p.util.LHMCache;
 import net.i2p.util.PortMapper;
 
 /**
@@ -78,11 +80,17 @@ import net.i2p.util.PortMapper;
  */
 public class I2PTunnelHTTPClient extends I2PTunnelHTTPClientBase implements Runnable {
 
+    // Longest valid Destination Base64. In sync with the private AddressBook.MAX_DEST_LENGTH,
+    private static final int MAX_AHELPER_LENGTH = 616;
+
+    private static final int MAX_HOSTS = 1000;
+
     /**
-     *  Map of hostname to base64 destination for destinations collected
-     *  via address helper links
-     */
-    private final ConcurrentHashMap<String, String> addressHelpers = new ConcurrentHashMap<String, String>(8);
+    *  Map of hostname to base64 destination for destinations collected
+    *  via address helper links
+    */
+    private final Map<String, String> addressHelpers =
+        Collections.synchronizedMap(new LHMCache<String, String>(MAX_HOSTS));
 
     /**
      *  Used to protect actions via http://proxy.i2p/
@@ -750,7 +758,14 @@ public class I2PTunnelHTTPClient extends I2PTunnelHTTPClientBase implements Runn
                                     if(host == null || "i2p".equals(host)) {
                                         // Host lookup failed - resolvable only with addresshelper
                                         // Store in local HashMap unless there is conflict
-                                        String old = addressHelpers.putIfAbsent(destination.toLowerCase(Locale.US), ahelperKey);
+                                        String old = null;
+                                        // bound to max dest length, so we do not put any "junk" within the map.
+                                        // overly long helpers now return a "400" dest not found and we do not store within the map.
+                                        if(ahelperKey.length() <= MAX_AHELPER_LENGTH) {
+                                            old = addressHelpers.putIfAbsent(destination.toLowerCase(Locale.US), ahelperKey);
+                                        } else {
+                                            old = addressHelpers.get(destination.toLowerCase(Locale.US));
+                                        }
                                         ahelperNew = old == null;
                                         // inr address helper links without trailing '=', so omit from comparison
                                         if ((!ahelperNew) && !old.replace("=", "").equals(ahelperKey.replace("=", ""))) {
