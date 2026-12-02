@@ -94,6 +94,14 @@ public class KeyCertificate extends Certificate {
          super(CERTIFICATE_TYPE_KEY, payload);
          if (payload != null && payload.length < HEADER_LENGTH)
              throw new DataFormatException("data");
+        if (payload != null) {
+            SigType type = getSigType();
+            if (type != null) {
+                int extra = Math.max(0, type.getPubkeyLen() - 128);
+                if (payload.length < HEADER_LENGTH + extra)
+                    throw new DataFormatException("Key certificate too short for " + type);
+            }
+        }
     }
 
     /**
