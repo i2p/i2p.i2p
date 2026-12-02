@@ -120,8 +120,8 @@ public class Destination extends KeysAndCert {
      */    
     public int writeBytes(byte target[], int offset) {
         int cur = offset;
-        System.arraycopy(_publicKey.getData(), 0, target, cur, PublicKey.KEYSIZE_BYTES);
-        cur += PublicKey.KEYSIZE_BYTES;
+        System.arraycopy(_publicKey.getData(), 0, target, cur, _publicKey.length());
+        cur += _publicKey.length();
         cur = writePaddingBytes(target, cur);
         int spkTrunc = Math.min(SigningPublicKey.KEYSIZE_BYTES, _signingKey.length());
         System.arraycopy(_signingKey.getData(), 0, target, cur, spkTrunc);
@@ -134,7 +134,7 @@ public class Destination extends KeysAndCert {
      * deprecated was used only by Packet.java in streaming, now unused
      * Warning - used by i2p-bote. Does NOT support alternate key types. DSA-SHA1 only.
      *
-     * @deprecated
+     * @deprecated unused MUST BE FIXED FOR PADDING BEFORE USING AGAIN
      * @throws IllegalStateException if data already set
      */
     @Deprecated
@@ -159,7 +159,7 @@ public class Destination extends KeysAndCert {
     }
 
     public int size() {
-        int rv = _publicKey.length() + _signingKey.length();
+        int rv = _publicKey.length() + Math.min(SigningPublicKey.KEYSIZE_BYTES, _signingKey.length());
         if (_certificate.getCertificateType() == Certificate.CERTIFICATE_TYPE_KEY) {
             // cert data included in keys
             rv += 7;
