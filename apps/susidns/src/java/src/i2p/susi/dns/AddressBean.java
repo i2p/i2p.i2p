@@ -202,7 +202,9 @@ public class AddressBean
 
 	/** @since 0.8.7 */
 	public String getSource() {
-		String rv = getProp("s");
+		// Escape first: this is the name of an imported hosts.txt file or an address-helper URL, so it
+		// may contain markup
+		String rv = DataHelper.escapeHTML(getProp("s"));
                 if (rv.startsWith("http://"))
                     rv = "<a href=\"" + rv + "\" target=\"_top\">" + rv + "</a>";
 		return rv;
