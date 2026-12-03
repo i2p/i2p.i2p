@@ -91,6 +91,8 @@
                     %><br><br><h4><%=intl._t("Router Address Book Entry")%></h4><%
                 }
                 String b32 = addr.getB32();
+                String escName = net.i2p.data.DataHelper.escapeHTML(addr.getName());
+                String escDisplay = net.i2p.data.DataHelper.escapeHTML(addr.getDisplayName());
 %>
 <jsp:setProperty name="book" property="trClass"	value="0" />
 <% if (showNotes) { %>
