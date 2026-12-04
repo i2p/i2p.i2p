@@ -58,8 +58,8 @@ public class Reseeder {
     private final ReseedChecker _checker;
 
     // Reject unreasonably big files, because we download into a ByteArrayOutputStream.
-    private static final long MAX_RESEED_RESPONSE_SIZE = 2 * 1024 * 1024;
-    private static final long MAX_SU3_RESPONSE_SIZE = 1024 * 1024;
+    private static final long MAX_RESEED_RESPONSE_SIZE = 512 * 1024;
+    private static final long MAX_SU3_RESPONSE_SIZE = 512 * 1024;
     /** limit to spend on a single host, to avoid getting stuck on one that is seriously overloaded */
     private static final int MAX_TIME_PER_HOST = 7 * 60 * 1000;
     private static final long MAX_FILE_AGE = 30*24*60*60*1000L;
@@ -1014,6 +1014,7 @@ public class Reseeder {
                     else
                         sslget = new SSLEepGet(_context, baos, url.toString(), _sslState);
                 }
+                sslget.setMaxSize(MAX_RESEED_RESPONSE_SIZE);
                 get = sslget;
                 if (_shouldProxySSL && _context.getBooleanProperty(PROP_SPROXY_AUTH_ENABLE)) {
                     String user = _context.getProperty(PROP_SPROXY_USERNAME);
@@ -1071,6 +1072,7 @@ public class Reseeder {
                     else
                         sslget = new SSLEepGet(_context, out.getPath(), url.toString(), _sslState);
                 }
+                sslget.setMaxSize(MAX_SU3_RESPONSE_SIZE);
                 get = sslget;
                 if (_shouldProxySSL && _context.getBooleanProperty(PROP_SPROXY_AUTH_ENABLE)) {
                     String user = _context.getProperty(PROP_SPROXY_USERNAME);
