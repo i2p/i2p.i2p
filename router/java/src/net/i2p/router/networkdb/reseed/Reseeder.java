@@ -117,6 +117,7 @@ public class Reseeder {
         //
         // https url:port, ending with "/"              // certificates/reseed/      // certificates/ssl/          // notes
         // ----------------------------------           ------------------------     -------------------------     ---------------
+        "https://reseed.tidepeers.org/"       + ',' +   // operator_at_tidepeers.org.crt    // CA
         "https://reseed2.i2pgit.org/"         + ',' +   // idk_at_stormycloud.org.crt    // CA
         "https://reseed.kiota.ch/"            + ',' +   // damian.buho_at_proton.me.crt  // CA
         "https://waw01.i2p-reseed.hosted-by.skhron.eu/" + ',' +   // freedompeer_at_skhron.eu  // CA
