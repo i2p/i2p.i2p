@@ -61,7 +61,7 @@ public class Reseeder {
     private static final long MAX_RESEED_RESPONSE_SIZE = 512 * 1024;
     private static final long MAX_SU3_RESPONSE_SIZE = 512 * 1024;
     /** limit to spend on a single host, to avoid getting stuck on one that is seriously overloaded */
-    private static final int MAX_TIME_PER_HOST = 7 * 60 * 1000;
+    private static final int MAX_TIME_PER_HOST = 2 * 60 * 1000;
     private static final long MAX_FILE_AGE = 30*24*60*60*1000L;
     /** Don't disable this! */
     private static final boolean ENABLE_SU3 = true;
@@ -1040,7 +1040,7 @@ public class Reseeder {
                 get.addHeader("If-Modified-Since", minLastMod);
             }
             get.addStatusListener(ReseedRunner.this);
-            if (get.fetch() && get.getStatusCode() == 200)
+            if (get.fetch(45*1000, MAX_TIME_PER_HOST, -1) && get.getStatusCode() == 200)
                 return baos.toByteArray();
             return null;
         }
@@ -1098,7 +1098,7 @@ public class Reseeder {
                 get.addHeader("If-Modified-Since", minLastMod);
             }
             get.addStatusListener(ReseedRunner.this);
-            if (get.fetch() && get.getStatusCode() == 200)
+            if (get.fetch(45*1000, MAX_TIME_PER_HOST, -1) && get.getStatusCode() == 200)
                 return out;
             out.delete();
             return null;
