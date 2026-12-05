@@ -72,11 +72,14 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           # Upload javadocs to github page
           path: 'build/javadoc'
       - name: Deploy javadoc and dev build to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
   build-maven:
     runs-on: ubuntu-latest
