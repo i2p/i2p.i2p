@@ -310,12 +310,14 @@ class PeerState implements DataLoader
     // Sanity check
     // There is no check here that we actually have the piece;
     // this will be caught in loadData() below
+    int plen = metainfo.getPieceLength(piece);
     if (piece < 0
         || piece >= metainfo.getPieces()
         || begin < 0
-        || begin > metainfo.getPieceLength(piece)
+        || begin > plen
         || length <= 0
-        || length > MAX_PARTSIZE)
+        || length > MAX_PARTSIZE
+        || length > plen - begin)
       {
         // XXX - Protocol error -> disconnect?
         if (_log.shouldLog(Log.WARN))
