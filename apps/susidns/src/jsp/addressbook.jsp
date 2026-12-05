@@ -41,9 +41,13 @@
 <jsp:useBean id="intl" class="i2p.susi.dns.Messages" scope="application" />
 <%
    String importMessages = null;
-   if (intl._t("Import").equals(request.getParameter("action"))) {
-       RequestWrapper wrequest = new RequestWrapper(request);
-       importMessages = book.importFile(wrequest);
+   RequestWrapper wrequest = new RequestWrapper(request);
+   String action = wrequest.getParameter("action");
+   if (intl._t("Import").equals(action)) {
+       book.setAction(action);
+       book.setSerial(wrequest.getParameter("serial"));
+       if ("POST".equals(request.getMethod()) && book.isValidSerial())
+           importMessages = book.importFile(wrequest);
    }
 %>
 <jsp:setProperty name="book" property="*" />

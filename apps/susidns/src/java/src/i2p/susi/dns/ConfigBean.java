@@ -31,7 +31,6 @@ import java.io.Serializable;
 import java.util.Map;
 import java.util.Properties;
 
-import net.i2p.I2PAppContext;
 import net.i2p.data.DataHelper;
 import net.i2p.util.OrderedProperties;
 
@@ -95,8 +94,7 @@ public class ConfigBean extends BaseBean implements Serializable {
 		String message = "";
 		if( action != null ) {
 			if ("POST".equals(method) &&
-			    (I2PAppContext.getGlobalContext().getBooleanProperty(BaseBean.PROP_PW_ENABLE) ||
-			     (serial != null && serial.equals(lastSerial)))) {
+			    isValidSerial()) {
 				if(action.equals(_t("Save"))) {
 					save();
 					message = _t("Configuration saved.");

@@ -258,8 +258,7 @@ public class AddressbookBean extends BaseBean
 		
 		if( action != null ) {
 			if ("POST".equals(method) &&
-			    (_context.getBooleanProperty(PROP_PW_ENABLE) ||
-			     (serial != null && serial.equals(lastSerial)))) {
+			    isValidSerial()) {
 				boolean changed = false;
 				if (action.equals(_t("Add")) || action.equals(_t("Replace"))) {
 					if( addressbook != null && hostname != null && destination != null ) {
