@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.i2p.I2PAppContext;
+import net.i2p.data.Base64;
 import net.i2p.data.DataHelper;
 import net.i2p.data.Destination;
 import net.i2p.util.InternalSocket;
@@ -74,12 +75,6 @@ public class SMTPClient {
 	private boolean supportsPipelining, eightBitMime;
 	private long maxSize = DEFAULT_MAX_SIZE;
 	
-	private static final Encoding base64;
-	
-	static {
-		base64 = EncodingFactory.getEncoding( "base64" );
-	}
-
 	public SMTPClient()
 	{
 		error = "";
@@ -325,8 +320,10 @@ public class SMTPClient {
 				// that includes the user/pass on following lines
 				List<SendExpect> cmds = new ArrayList<SendExpect>();
 				cmds.add(new SendExpect("AUTH LOGIN", 334));
-				cmds.add(new SendExpect(base64.encode(user), 334));
-				cmds.add(new SendExpect(base64.encode(pass), 235));
+				// Don't use the ../encoding/Base64 encoder because it inserts CRLFs over 76 chars
+				// true = use standard alphabet
+				cmds.add(new SendExpect(Base64.encode(DataHelper.getUTF8(user), true), 334));
+				cmds.add(new SendExpect(Base64.encode(DataHelper.getUTF8(pass), true), 235));
 				if (sendCmds(cmds) != 3) {
 					error += _t("Login failed") + '\n';
 					ok = false;
