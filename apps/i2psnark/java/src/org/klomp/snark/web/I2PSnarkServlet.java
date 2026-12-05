@@ -420,9 +420,6 @@ public class I2PSnarkServlet extends BasicServlet {
             }
         }
 
-        String newURL = req.getParameter("newURL");
-        if (newURL != null && newURL.trim().length() > 0 && req.getMethod().equals("GET"))
-            _manager.addMessage(_t("Click \"Add torrent\" button to fetch torrent"));
         out.write("<div id=\"page\" class=\"page\"><div id=\"mainsection\" class=\"mainsection\">");
 
         String newNonce = getNonce(req.getSession(), false);
