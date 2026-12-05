@@ -123,7 +123,19 @@ public class WebMail extends HttpServlet
 
 	private enum State { AUTH, LOADING, LIST, SHOW, NEW, CONFIG }
 	/** @since 0.9.62 */
-	private enum HtmlMode { NONE, LINK, ALLOW, PREFER }
+	enum HtmlMode { NONE, LINK, ALLOW, PREFER }
+
+	static HtmlMode determineHtmlMode(boolean disabled, String htmlParameter, boolean allowed, boolean preferred) {
+		boolean link = !disabled;
+		boolean allow = link &&
+		                ("1".equals(htmlParameter) ||
+		                 (!"0".equals(htmlParameter) && allowed));
+		boolean prefer = allow &&
+		                 ("1".equals(htmlParameter) ||
+		                  (!"0".equals(htmlParameter) && preferred));
+		return prefer ? HtmlMode.PREFER : allow ? HtmlMode.ALLOW :
+		       link ? HtmlMode.LINK : HtmlMode.NONE;
+	}
 
 	// TODO generate from servlet name to allow for renaming or multiple instances
 	private static final String myself = "/susimail/";
@@ -2837,18 +2849,10 @@ public class WebMail extends HttpServlet
 					// Determine what HtmlMode we're going to show the mail in
 					boolean disable = isMobile ||
 					                  !CSPDetector.supportsCSP(httpRequest.getHeader("User-Agent"));
-					boolean link = !disable;
 					String hp = httpRequest.getParameter(HTML);
-					boolean allow = link &&
-					                ("1".equals(hp)) ||
-					                 (!"0".equals(hp) &&
-					                  Boolean.parseBoolean(Config.getProperty(CONFIG_HTML_ALLOWED, "true")));
-					boolean prefer = allow &&
-					                 ("1".equals(hp)) ||
-					                  (!"0".equals(hp) &&
-					                   Boolean.parseBoolean(Config.getProperty(CONFIG_HTML_PREFERRED, "true")));
-					HtmlMode allowHTML = prefer ? HtmlMode.PREFER : allow ? HtmlMode.ALLOW :
-					                     link ? HtmlMode.LINK : HtmlMode.NONE;
+					HtmlMode allowHTML = determineHtmlMode(disable, hp,
+					                 Boolean.parseBoolean(Config.getProperty(CONFIG_HTML_ALLOWED, "true")),
+					                 Boolean.parseBoolean(Config.getProperty(CONFIG_HTML_PREFERRED, "true")));
 					showMessage(out, sessionObject, mc, showUIDL, buttonPressed(request, DELETE), allowHTML);
 				}
 
