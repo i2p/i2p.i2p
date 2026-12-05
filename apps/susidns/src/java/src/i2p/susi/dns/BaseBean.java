@@ -174,6 +174,10 @@ public class BaseBean
         this.serial = DataHelper.stripHTML(serial);
     }
 
+    public boolean isValidSerial() {
+        return serial != null && serial.equals(lastSerial);
+    }
+
     /**
      * @since 0.9.65
      */

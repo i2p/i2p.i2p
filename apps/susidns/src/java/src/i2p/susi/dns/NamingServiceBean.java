@@ -285,8 +285,7 @@ public class NamingServiceBean extends AddressbookBean
 			// only blockfile needs this
 			nsOptions.setProperty("list", getFileName());
 			if ("POST".equals(method) &&
-                            (_context.getBooleanProperty(PROP_PW_ENABLE) ||
-			     (serial != null && serial.equals(lastSerial)))) {
+                            isValidSerial()) {
 				boolean changed = false;
 				if (action.equals(_t("Add")) || action.equals(_t("Replace")) || action.equals(_t("Add Alternate"))) {
 					if(hostname != null && destination != null) {
