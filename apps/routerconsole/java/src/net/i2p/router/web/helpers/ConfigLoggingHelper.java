@@ -81,7 +81,7 @@ public class ConfigLoggingHelper extends HelperBase {
     }
 
     /** these are translated in the core bundle */
-    private static final String[] levels = { "CRIT", "ERROR", "WARN", "INFO"  /* , "DEBUG" */  };
+    private static final String[] levels = { "CRIT", "ERROR", "WARN", "INFO", "DEBUG" };
 
     public String getDefaultLogLevelBox() {
         StringBuilder buf = new StringBuilder(128);
@@ -90,10 +90,12 @@ public class ConfigLoggingHelper extends HelperBase {
         return buf.toString();
     }
 
-    private void getLogLevelBox(StringBuilder buf, String name, String cur, boolean showRemove) {
+    private void getLogLevelBox(StringBuilder buf, String name, String cur, boolean showDebug) {
         buf.append("<select name=\"").append(name).append("\">\n");
-        
-        for (int i = 0; i < levels.length; i++) {
+        int end = levels.length;
+        if (!showDebug)
+            end--;
+        for (int i = 0; i < end; i++) {
             String l = levels[i];
             buf.append("<option value=\"").append(l).append('\"');
             if (l.equals(cur))
@@ -101,8 +103,6 @@ public class ConfigLoggingHelper extends HelperBase {
             buf.append('>').append(_c(l)).append("</option>\n");
         }        
         
-        //if (showRemove)
-        //    buf.append("<option value=\"remove\">").append(_t("Remove")).append("</option>");
         buf.append("</select>\n");
     }
 
@@ -168,7 +168,7 @@ public class ConfigLoggingHelper extends HelperBase {
             buf.append("</optgroup>\n");
         
         buf.append("</select>\n");
-        getLogLevelBox(buf, "newloglevel", "WARN", false);
+        getLogLevelBox(buf, "newloglevel", "WARN", true);
         return buf.toString();
     }
 
