@@ -46,6 +46,9 @@ import java.util.Map;
  */
 public class BDecoder
 {
+  // Above the maximum supported peer metadata size, while preventing unbounded allocations.
+  private static final int MAX_BYTE_STRING_LENGTH = 2 * 1024 * 1024;
+
   // The InputStream to BDecode.
   private final InputStream in;
 
@@ -194,7 +197,8 @@ public class BDecoder
     int i = c - '0';
     while (i >= 0 && i <= 9)
       {
-        // XXX - This can overflow!
+        if (num > (MAX_BYTE_STRING_LENGTH - i) / 10)
+          throw new InvalidBEncodingException("Byte string length exceeds maximum");
         num = num*10 + i;
         c = read();
         i = c - '0';
