@@ -77,8 +77,9 @@
         <Arg type="int">3</Arg>      <!-- minThreads, overridden below -->
         <Arg type="int">60000</Arg>  <!-- maxIdleTimeMs, overridden below -->
         <Arg>
-           <New class="java.util.concurrent.LinkedBlockingQueue">
-              <Arg type="int">40</Arg>
+           <New class="org.eclipse.jetty.util.BlockingArrayQueue">
+              <Arg type="int">128</Arg>
+              <Arg type="int">128</Arg>
            </New>
         </Arg>
         <Set name="minThreads">3</Set>

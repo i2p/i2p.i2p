@@ -21,7 +21,6 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.StringTokenizer;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Function;
 
 import net.i2p.I2PAppContext;
@@ -75,6 +74,7 @@ import org.eclipse.jetty.server.Session;
 import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.server.handler.ContextHandlerCollection;
 import org.eclipse.jetty.server.handler.DefaultHandler;
+import org.eclipse.jetty.util.BlockingArrayQueue;
 import org.eclipse.jetty.util.resource.Resource;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.util.resource.URLResourceFactory;
@@ -490,7 +490,11 @@ public class RouterConsoleRunner implements RouterApp {
         //} catch (Throwable t) {
             // class not found...
             //System.out.println("INFO: Jetty concurrent ThreadPool unavailable, using QueuedThreadPool");
-            LinkedBlockingQueue<Runnable> lbq = new LinkedBlockingQueue<Runnable>(4*MAX_THREADS);
+            // LBQ has limited capacity, causing Jetty to complain.
+            // BAQ is the same queue used by default in QueuedThreadPool, but with a smaller
+            // initial size, the 8K value set in QTP is way too high.
+            //LinkedBlockingQueue<Runnable> lbq = new LinkedBlockingQueue<Runnable>(4*MAX_THREADS);
+            BlockingArrayQueue<Runnable> lbq = new BlockingArrayQueue<Runnable>(4 * MAX_THREADS, 4 * MAX_THREADS);
             // min and max threads will be reset below
             QueuedThreadPool qtp = new QueuedThreadPool(MAX_THREADS, MIN_THREADS, MAX_IDLE_TIME, lbq);
             qtp.setName(THREAD_NAME);
