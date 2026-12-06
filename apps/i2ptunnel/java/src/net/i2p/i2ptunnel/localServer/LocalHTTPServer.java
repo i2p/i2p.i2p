@@ -473,14 +473,15 @@ public abstract class LocalHTTPServer {
     public static String decode(String s) {
         if (!s.contains("%"))
             return s;
-        StringBuilder buf = new StringBuilder(s.length());
+        byte[] r = new byte[s.length()];
+        int j = 0;
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if (c != '%') {
-                buf.append(c);
+                r[j++] = (byte) c;
             } else {
                 try {
-                    buf.append((char) Integer.parseInt(s.substring(++i, (++i) + 1), 16));
+                    r[j++] = (byte) Integer.parseInt(s.substring(++i, (++i) + 1), 16);
                 } catch (IndexOutOfBoundsException ioobe) {
                     break;
                 } catch (NumberFormatException nfe) {
@@ -488,7 +489,7 @@ public abstract class LocalHTTPServer {
                 }
             }
         }
-        return buf.toString();
+        return DataHelper.getUTF8(r, 0, j);
     }
 
     /**
@@ -537,7 +538,8 @@ public abstract class LocalHTTPServer {
         "a=b&i2paddresshelper=foo%3d%3d&c",
         "a=b&i2paddresshelper=f%6f%6F==&c",
         "a=b&i2paddresshelper=foo&i2paddresshelper=bar&c",
-        "a=b&i2paddresshelper=foo&c%3F%3f%26%3b%3B%3d%3Dc=x%3F%3f%26%3b%3B%3d%3Dx"
+        "a=b&i2paddresshelper=foo&c%3F%3f%26%3b%3B%3d%3Dc=x%3F%3f%26%3b%3B%3d%3Dx",
+        "x=caf%C3%A9"
     };
 
     public static void main(String[] args) {
