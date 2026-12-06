@@ -43,6 +43,9 @@ public class LookaheadInputStream extends FilterInputStream {
      *  Resets everything if the LookaheadInputStream was previously used.
      *  WARNING - blocking until lookaheadSize bytes are read!
      *
+     *  If this method throws IOE, this object may be corrupted and
+     *  unusable, do not attempt to reuse.
+     *
      *  @throws IOException if less than lookaheadSize bytes could be read.
      */
     public void initialize(InputStream src) throws IOException {
