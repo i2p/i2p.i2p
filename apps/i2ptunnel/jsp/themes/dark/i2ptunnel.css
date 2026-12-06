@@ -1070,7 +1070,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 .freetext, .tunnelConfig textarea, #customOptions, #userAgents, #hostField  {
-     margin-top: 15px !important;
+     margin: 7px !important;
      cursor: text;
 }
 
