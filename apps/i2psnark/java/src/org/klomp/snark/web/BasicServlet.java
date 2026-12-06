@@ -394,7 +394,12 @@ class BasicServlet extends HttpServlet
     {   
         String rtype = response.getContentType();
         String ctype = content.getContentType();
-        if (rtype != null) {
+        if (content instanceof FileContent && ctype != null &&
+            (ctype.equals("text/html") || ctype.contains("javascript") || ctype.endsWith("/ecmascript") ||
+             ctype.endsWith("/xml") || ctype.endsWith("+xml"))) {
+            response.setHeader("Content-Disposition", "attachment");
+            response.setContentType("application/octet-stream");
+        } else if (rtype != null) {
             if (rtype.contains("javascript"))
                 response.setCharacterEncoding("ISO-8859-1");
         } else if (ctype != null) {
