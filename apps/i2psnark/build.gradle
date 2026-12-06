@@ -10,6 +10,11 @@ sourceSets {
             srcDir 'java/build/messages-src'
         }
     }
+    test {
+        java {
+            srcDir 'java/test/junit'
+        }
+    }
 }
 
 dependencies {
