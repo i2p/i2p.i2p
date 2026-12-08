@@ -1062,6 +1062,9 @@ class EstablishmentManager {
      * @return the new PeerState
      */
     private PeerState handleCompletelyEstablished(OutboundEstablishState state) {
+        long nonce = state.getIntroNonce();
+        if (nonce >= 0)
+            _liveIntroductions.remove(Long.valueOf(nonce), state);
         if (state.complete()) {
             RouterIdentity rem = state.getRemoteIdentity();
             if (rem != null)
@@ -1468,10 +1471,11 @@ class EstablishmentManager {
      *  @since 0.9.55
      */
     void receiveRelayResponse(PeerState2 bob, long nonce, int code, byte[] data) {
-        // don't remove unless accepted or rejected by charlie
+        // Keep the nonce after an accepted response. The hole punch may arrive
+        // from a different NAT source port than the one reported here.
         OutboundEstablishState charlie;
         Long lnonce = Long.valueOf(nonce);
-        if (code > 0 && code < 64)
+        if (code == 0 || (code > 0 && code < 64))
             charlie = _liveIntroductions.get(lnonce);
         else
             charlie = _liveIntroductions.remove(lnonce);
@@ -1683,24 +1687,19 @@ class EstablishmentManager {
             chacha.destroy();
         }
 
-        // TODO now we can look up by nonce first instead if we want
-        OutboundEstablishState state = _outboundStates.get(id);
-        if (state != null) {
-            if (_log.shouldInfo())
-                _log.info("Hole punch after RelayResponse from " + state);
-        } else {
-            // This is the usual case, we received the HolePunch (1 1/2 RTT)
-            // before the RelayResponse (2 RTT), lookup by nonce.
-            state = _liveIntroductions.remove(Long.valueOf(nonce));
-            if (state != null) {
-                if (_log.shouldInfo())
-                    _log.info("Hole punch before RelayResponse from " + state);
-            } else {
-                if (_log.shouldLog(Log.INFO))
-                    _log.info("No state found for SSU2 hole punch from " + id);
-                return;
-            }
+        // Match the signed introduction by nonce, not an unrelated connection
+        // at the packet's source endpoint. The RelayResponse may have indexed
+        // the attempt by the port Charlie reported, while the punch arrives
+        // from his actual NAT source port.
+        Long lnonce = Long.valueOf(nonce);
+        OutboundEstablishState state = _liveIntroductions.get(lnonce);
+        if (state == null) {
+            if (_log.shouldLog(Log.INFO))
+                _log.info("No live state found for SSU2 hole punch from " + id);
+            return;
         }
+        if (_log.shouldInfo())
+            _log.info("Hole punch for pending introduction from " + state);
         if (state.getVersion() != 2)
             return;
         OutboundEstablishState2 state2 = (OutboundEstablishState2) state;
@@ -1807,37 +1806,44 @@ class EstablishmentManager {
             }
             synchronized (state) {
                 RemoteHostId oldId = state.getRemoteHostId();
-                if (oldId.getIP() == null) {
-                    // hole punch before relay response
-                    long token = DataHelper.fromLong8(cb._respData, cb._respData.length - 8);
-                    state2.introduced(ip, port, token);
-                    RemoteHostId newId = state.getRemoteHostId();
-                    addOutboundToken(newId, token, now + 10*1000);
-                    // Swap out the RemoteHostId the state is indexed under.
-                    // It was a Hash, change it to a IP/port.
-                    // Remove the entry in the byClaimedAddress map as it's now in main map.
-                    // Add an entry in the byHash map so additional OB pkts can find it.
-                    _outboundByHash.put(charlieHash, state);
-                    RemoteHostId claimed = state.getClaimedAddress();
-                    if (!oldId.equals(newId)) {
-                        _outboundStates.remove(oldId);
-                        _outboundStates.put(newId, state);
-                        if (_log.shouldLog(Log.INFO))
-                            _log.info("HP replaced " + oldId + " with " + newId + ", claimed address was " + claimed);
+                RemoteHostId newId = new RemoteHostId(ip, port);
+                boolean sameEndpoint = oldId.equals(newId);
+                if (!sameEndpoint) {
+                    // Don't replace an unrelated connection on the same endpoint.
+                    OutboundEstablishState existing = _outboundStates.putIfAbsent(newId, state);
+                    if (existing != null && existing != state) {
+                        if (_log.shouldWarn())
+                            _log.warn("Hole punch endpoint collision on " + state);
+                        return;
                     }
-                    //
-                    if (claimed != null)
-                        _outboundByClaimedAddress.remove(oldId, state);  // only if == state
-                } else {
-                    // TODO validate same IP/port as in response?
                 }
+                long token = DataHelper.fromLong8(cb._respData, cb._respData.length - 8);
+                if (!state2.introducedFromHolePunch(ip, port, token)) {
+                    if (!sameEndpoint)
+                        _outboundStates.remove(newId, state);
+                    _liveIntroductions.remove(Long.valueOf(nonce), state);
+                    return;
+                }
+                if (!sameEndpoint) {
+                    _outboundStates.remove(oldId, state);
+                    if (_log.shouldLog(Log.INFO))
+                        _log.info("HP replaced " + oldId + " with " + newId + ", claimed address was " + state.getClaimedAddress());
+                }
+                addOutboundToken(newId, token, now + 10*1000);
+                _outboundByHash.put(charlieHash, state);
+                RemoteHostId claimed = state.getClaimedAddress();
+                if (claimed != null)
+                    _outboundByClaimedAddress.remove(claimed, state);
+                // The authenticated punch has now consumed the introduction.
+                _liveIntroductions.remove(Long.valueOf(nonce), state);
             }
             boolean sendNow = state.receiveHolePunch();
             if (sendNow) {
                 if (_log.shouldInfo())
                     _log.info("Send SessionRequest after HolePunch from " + state);
-                notifyActivity();
             }
+            // A port correction also needs to wake a pending retransmission.
+            notifyActivity();
         } else {
             if (_log.shouldWarn())
                 _log.warn("Charlie RI not found " + state);
