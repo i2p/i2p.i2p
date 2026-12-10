@@ -1,3 +1,41 @@
+2026-12-10 zzz
+ * Data: Check bounds in key certificate parsing (Gitea #549)
+ * I2NP: Throw checked exception on negative DSM timestamp (Gitea #552)
+ * i2ptunnel: Limit addresshelper cache size (Gitea #550)
+ * Naming: Fix looping on invalid b33 (Gitea #551)
+ * SSU2: Limit inbound message fragment map size (Gitea #547)
+ * SusiDNS: Don't skip nonce check when password is enabled (Gitea #553)
+ * Tunnels: Add tunnel message bounds check (Gitea #548)
+
+2026-12-06 zzz
+ * i2psnark: Add base-uri to CSP (GH #287)
+ * i2ptunnel: Fix decoding of UTF-8 params in local server (GH #234)
+ * Jetty:
+   - Add nosniff and no-referrer headers in eepsite servlet (GH #276)
+   - Use unbounded thread pool queue (GH #306)
+ * Util: Clarify that LAIS is unusable after initialize() throws IOE (GH #246)
+
+2026-12-05 zzz
+ * Console: Restore setting DEBUG log level for individual classes
+ * i2psnark:
+   - Check piece request boundary (GH #286)
+   - Remove old broken code to stuff URL into form via GET (GH #284)
+   - Set content-length to 0 in a 416 response (GH #289)
+ * Streaming: Improve MessageInputStream efficiency (GH #199)
+ * SusiMail: Properly encode UTF-8 SMTP user/pw (GH #291)
+ * Tunnels: Validate bw options before converting to bps (GH #261)
+
+2026-12-04 zzz
+ * Reseed: Enforce max time per host (GH #227)
+ * Util: Enforce max eepget response size on gzipped content (GH #226)
+
+2026-12-02 zzz
+ * Data: Fix writeBytes() for non-standard Destinations
+
+2026-11-30 zzz
+ * i2psnark: Fix string == in servlet (GH #192)
+ * i2ptunnel: Fix parsing of SOCKS UDP IP address
+
 2026-11-22 zzz
  * i2psnark: Subject ut_metadata piece messages to bandwidth limiter
  * i2ptunnel:
