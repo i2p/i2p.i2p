@@ -29,6 +29,7 @@ package org.cybergarage.http;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.BufferedInputStream;
 import java.io.OutputStream;
 import java.net.Socket;
 import java.util.Calendar;
@@ -116,8 +117,9 @@ public class HTTPSocket
 	public boolean open()
 	{
 		Socket sock = getSocket();
+		if (sockIn != null && sockOut != null) return true;
  		try {
-			sockIn = sock.getInputStream();
+			sockIn = new BufferedInputStream(sock.getInputStream());
 			sockOut = sock.getOutputStream();
 		}
 		catch (Exception e) {

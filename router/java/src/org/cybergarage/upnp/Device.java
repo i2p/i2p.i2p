@@ -99,6 +99,8 @@ package org.cybergarage.upnp;
 import java.io.File;
 import java.io.InputStream;
 import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.URL;
 import java.util.Calendar;
@@ -269,26 +271,12 @@ public class Device implements org.cybergarage.http.HTTPRequestListener,
 
 		if ((baseURLStr == null) || (baseURLStr.length() <= 0)) {
 			if ((locationURLStr != null) && (0 < locationURLStr.length())) {
-				if (!urlString.startsWith("/")) {
-					String absUrl;
-					// Relative to location, so back up to last slash
-					if (!locationURLStr.endsWith("/")) {
-						absUrl = locationURLStr.substring(0, locationURLStr.lastIndexOf('/') + 1) + urlString;
-					} else {
-						absUrl = locationURLStr + urlString;
-					}
-					try {
-						URL url = new URL(absUrl);
-						//Debug.warning("Return 1: " + url);
-						return url.toString();
-					} catch (Exception e) {
-					}
-				}
-
-				String absUrl = HTTP.getAbsoluteURL(locationURLStr, urlString);
+				// Without URLBase, relative URLs in a description are relative to the URL the
+				// description was retrieved from (LOCATION), so resolve them as RFC 3986 references.
+				// Simply concatenating them produced URLs such as ".../setup.xml/service.xml" when
+				// LOCATION points to a description file rather than a directory (#10, #35, #36).
 				try {
-					URL url = new URL(absUrl);
-					//Debug.warning("Return 3: " + url);
+					URL url = new URL(new URL(locationURLStr), urlString);
 					return url.toString();
 				} catch (Exception e) {
 				}
@@ -1505,11 +1493,7 @@ public class Device implements org.cybergarage.http.HTTPRequestListener,
 				bindAddresses[i] = binds[i].getHostAddress();
 			}
 		} else {
-			int nHostAddrs = HostInterface.getNHostAddresses();
-			bindAddresses = new String[nHostAddrs];
-			for (int n = 0; n < nHostAddrs; n++) {
-				bindAddresses[n] = HostInterface.getHostAddress(n);
-			}
+			bindAddresses = HostInterface.getHostAddresses();
 		}
 		for (int j = 0; j < bindAddresses.length; j++) {
 			if (bindAddresses[j] == null || bindAddresses[j].length() == 0)
@@ -1616,18 +1600,39 @@ public class Device implements org.cybergarage.http.HTTPRequestListener,
 		// Thanks for Brent Hills (10/20/04)
 		ssdpRes.setMYNAME(getFriendlyName());
 
-		int mx = ssdpPacket.getMX();
+		int requestedMX = ssdpPacket.getMX();
+		if (requestedMX <= 0) return false;
+		int mx = Math.min(requestedMX, 5);
 		TimerUtil.waitRandom(mx * 1000);
 
 		String remoteAddr = ssdpPacket.getRemoteAddress();
 		int remotePort = ssdpPacket.getRemotePort();
-		SSDPSearchResponseSocket ssdpResSock = new SSDPSearchResponseSocket();
 		if (Debug.isOn() == true)
 			ssdpRes.print();
 		int ssdpCount = getSSDPAnnounceCount();
-		for (int i = 0; i < ssdpCount; i++)
-			ssdpResSock.post(remoteAddr, remotePort, ssdpRes);
 
+		// Reply from the socket that received the M-SEARCH (SSDP port 1900), as other UPnP stacks
+		// do, instead of opening a new socket with a random port for every response (#17).
+		DatagramSocket recvSock = ssdpPacket.getSocket();
+		if (recvSock != null && !recvSock.isClosed()) {
+			try {
+				byte[] resBytes = ssdpRes.getHeader().getBytes();
+				InetAddress remoteInetAddr = InetAddress.getByName(remoteAddr);
+				for (int i = 0; i < ssdpCount; i++) {
+					recvSock.send(new DatagramPacket(resBytes, resBytes.length, remoteInetAddr, remotePort));
+				}
+				return true;
+			} catch (Exception e) {
+				Debug.warning(e);
+			}
+		}
+
+		SSDPSearchResponseSocket ssdpResSock = new SSDPSearchResponseSocket();
+		try {
+			for (int i = 0; i < ssdpCount; i++) ssdpResSock.post(remoteAddr, remotePort, ssdpRes);
+		} finally {
+			ssdpResSock.close();
+		}
 		return true;
 	}
 
@@ -1644,10 +1649,14 @@ public class Device implements org.cybergarage.http.HTTPRequestListener,
 			devUSN += "::" + USN.ROOTDEVICE;
 
 		if (ST.isAllDevice(ssdpST) == true) {
-			String devNT = getNotifyDeviceNT();
-			int repeatCnt = (isRootDevice == true) ? 3 : 2;
-			for (int n = 0; n < repeatCnt; n++)
-				postSearchResponse(ssdpPacket, devNT, devUSN);
+			// ssdp:all is answered with one response per target (UDA 1.1, 1.3.3): upnp:rootdevice
+			// (root devices only), the device UUID and the device type. Previously the same ST was sent
+			// two or three times instead (#17).
+			String devUDN = getUDN();
+			if (isRootDevice) postSearchResponse(ssdpPacket, ST.ROOT_DEVICE, devUSN);
+			postSearchResponse(ssdpPacket, devUDN, devUDN);
+			String devType = getDeviceType();
+			postSearchResponse(ssdpPacket, devType, devUDN + "::" + devType);
 		} else if (ST.isRootDevice(ssdpST) == true) {
 			if (isRootDevice == true)
 				postSearchResponse(ssdpPacket, ST.ROOT_DEVICE, devUSN);
@@ -1924,7 +1933,7 @@ public class Device implements org.cybergarage.http.HTTPRequestListener,
 			invalidActionControlRecieved(ctlReq);
 			return;
 		}
-		StateVariable stateVar = getStateVariable(varName);
+		StateVariable stateVar = service.getStateVariable(varName);
 		if (stateVar.performQueryListener(ctlReq) == false)
 			invalidActionControlRecieved(ctlReq);
 	}
@@ -1973,11 +1982,27 @@ public class Device implements org.cybergarage.http.HTTPRequestListener,
 		upnpBadSubscriptionRecieved(subReq, HTTPStatus.PRECONDITION_FAILED);
 	}
 
+	static void validateCallback(String callback, InetAddress peer) throws Exception {
+		URL url = new URL(callback);
+		url.toURI();
+		if (!"http".equalsIgnoreCase(url.getProtocol())
+		    || url.getUserInfo() != null
+		    || url.getRef() != null
+		    || url.getHost().isEmpty()
+		    || (url.getPort() != -1 && (url.getPort() < 1 || url.getPort() > 65535)))
+			throw new IllegalArgumentException("Invalid callback URL");
+		boolean matches = false;
+		for (InetAddress address : InetAddress.getAllByName(url.getHost())) {
+			if (peer.equals(address)) matches = true;
+		}
+		if (!matches) throw new IllegalArgumentException("Callback must address subscriber");
+	}
+
 	private void deviceEventNewSubscriptionRecieved(Service service,
 			SubscriptionRequest subReq) {
 		String callback = subReq.getCallback();
 		try {
-			new URL(callback);
+			validateCallback(callback, subReq.getSocket().getSocket().getInetAddress());
 		} catch (Exception e) {
 			upnpBadSubscriptionRecieved(subReq, HTTPStatus.PRECONDITION_FAILED);
 			return;
@@ -1988,6 +2013,7 @@ public class Device implements org.cybergarage.http.HTTPRequestListener,
 
 		Subscriber sub = new Subscriber();
 		sub.setDeliveryURL(callback);
+		sub.setDeliveryAddress(subReq.getSocket().getSocket().getInetAddress());
 		sub.setTimeOut(timeOut);
 		sub.setSID(sid);
 		service.addSubscriber(sub);

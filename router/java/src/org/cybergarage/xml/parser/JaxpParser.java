@@ -26,6 +26,7 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -125,6 +126,15 @@ public class JaxpParser extends Parser
 			factory.setNamespaceAware(true);
 			factory.setExpandEntityReferences(false);
 			try {
+				factory.setXIncludeAware(false);
+			} catch (RuntimeException re) {}
+			try {
+				factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+			} catch (RuntimeException re) {}
+			try {
+				factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+			} catch (RuntimeException re) {}
+			try {
 				try {
 				    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
 				} catch (ParserConfigurationException pce) {}
@@ -136,6 +146,9 @@ public class JaxpParser extends Parser
 				} catch (ParserConfigurationException pce) {}
 				try {
 				    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+				} catch (ParserConfigurationException pce) {}
+				try {
+				    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 				} catch (ParserConfigurationException pce) {}
 			} catch (AbstractMethodError ame) {}   // FreeBSD
 			DocumentBuilder builder = factory.newDocumentBuilder();

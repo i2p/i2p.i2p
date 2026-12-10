@@ -79,17 +79,15 @@ public class SSDPNotifySocketList extends Vector<SSDPNotifySocket>
 				bindAddresses[i] = binds[i].getHostAddress();
 			}
 		}else{
-			int nHostAddrs = HostInterface.getNHostAddresses();
-			bindAddresses = new String[nHostAddrs]; 
-			for (int n=0; n<nHostAddrs; n++) {
-				bindAddresses[n] = HostInterface.getHostAddress(n);
-			}
+			bindAddresses = HostInterface.getHostAddresses();
 		}		
 		
 		for (int i = 0; i < bindAddresses.length; i++) {
 			if(bindAddresses[i]!=null){
 				try {
 					SSDPNotifySocket ssdpNotifySocket = new SSDPNotifySocket(bindAddresses[i]);
+					// Skip addresses whose multicast socket could not be opened (#30).
+					if (ssdpNotifySocket.getSocket() == null) continue;
 					add(ssdpNotifySocket);
 				} catch (IOException ioe) {
 					Debug.warning("Failed bind to " + bindAddresses[i], ioe);

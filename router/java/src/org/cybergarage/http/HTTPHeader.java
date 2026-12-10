@@ -100,7 +100,7 @@ public class HTTPHeader
 				}
 				String bigLineHeaderName = header.getName().toUpperCase(Locale.US);
 				// Thanks for Jan Newmarch <jan.newmarch@infotech.monash.edu.au> (05/26/04)
-				if (bigLineHeaderName.equals(bigName) == false) {
+				if (!bigLineHeaderName.equals(bigName)) {
 					 lineStr = reader.readLine();
 					 continue;
 				}
@@ -117,7 +117,9 @@ public class HTTPHeader
 	public final static String getValue(String data, String name)
 	{
 		// I2P #1480 avoid IAE
-		if (data.length() <= 0)
+		// An empty (e.g. zero-length UDP) packet has no headers. LineNumberReader rejects
+		// a buffer size of zero, so return early instead of throwing (#13).
+		if (data == null || data.length() <= 0)
 			return "";
 		/* Thanks for Stephan Mehlhase (2010-10-26) */
 		StringReader strReader = new StringReader(data);
@@ -127,6 +129,7 @@ public class HTTPHeader
 
 	public final static String getValue(byte[] data, String name)
 	{
+		if (data == null) return "";
 		return getValue(new String(data), name);
 	}
 

@@ -92,30 +92,56 @@ public class HostInterface
 		}
 		return true;
 	}
-	
-	public final static int getNHostAddresses()
-	{
-		if (hasAssignedInterface() == true)
-			return 1;
-			
-		int nHostAddrs = 0;
+
+	// Interfaces that are down cannot be bound or reached, and loopback interfaces are only
+	// usable when loopback addresses are enabled (#44).
+	private static final boolean isUsableInterface(NetworkInterface ni) {
+		try {
+			if (!ni.isUp()) return false;
+			if (!USE_LOOPBACK_ADDR && ni.isLoopback()) return false;
+		} catch (SocketException e) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Returns a snapshot of the usable host addresses.
+	 *
+	 * <p>Callers that need several addresses should use this method instead of combining {@link
+	 * #getNHostAddresses()} and {@link #getHostAddress(int)}, so that the count and the addresses
+	 * come from the same enumeration even if the network configuration changes in between.
+	 *
+	 * @return usable host addresses, or an empty array if none are available
+	 */
+	public static final String[] getHostAddresses() {
+		if (hasAssignedInterface()) return new String[] {getInterface()};
+		ArrayList<String> hostAddrs = new ArrayList<String>();
 		try {
 			Enumeration<NetworkInterface> nis = NetworkInterface.getNetworkInterfaces();
-			while (nis.hasMoreElements()){
+			while (nis != null && nis.hasMoreElements()) {
 				NetworkInterface ni = nis.nextElement();
+				if (!isUsableInterface(ni)) continue;
 				Enumeration<InetAddress> addrs = ni.getInetAddresses();
 				while (addrs.hasMoreElements()) {
 					InetAddress addr = addrs.nextElement();
-					if (isUsableAddress(addr) == false)
+					if (!isUsableAddress(addr))
 						continue;
-					nHostAddrs++;
+					String host = addr.getHostAddress();
+					// if (addr instanceof Inet6Address)
+					//	host = "[" + host + "]";
+					hostAddrs.add(host);
 				}
 			}
 		}
 		catch(Exception e){
 			Debug.warning(e);
 		};
-		return nHostAddrs;
+		return hostAddrs.toArray(new String[0]);
+	}
+
+	public static final int getNHostAddresses() {
+		return getHostAddresses().length;
 	}
 
 	/**
@@ -150,6 +176,11 @@ public class HostInterface
 		ArrayList<InetAddress> addresses = new ArrayList<InetAddress>();
 		while (nis.hasMoreElements()){
 			NetworkInterface ni = nis.nextElement();			
+			try {
+				if (!ni.isUp()) continue;
+			} catch (SocketException e) {
+				continue;
+			}
 			Enumeration<InetAddress> addrs = ni.getInetAddresses();
 			while (addrs.hasMoreElements()) {
 				InetAddress addr = addrs.nextElement();
@@ -169,32 +200,9 @@ public class HostInterface
 	
 	public final static String getHostAddress(int n)
 	{
-		if (hasAssignedInterface() == true)
-			return getInterface();
-			
-		int hostAddrCnt = 0;
-		try {
-			Enumeration<NetworkInterface> nis = NetworkInterface.getNetworkInterfaces();
-			while (nis.hasMoreElements()){
-				NetworkInterface ni = nis.nextElement();
-				Enumeration<InetAddress> addrs = ni.getInetAddresses();
-				while (addrs.hasMoreElements()) {
-					InetAddress addr = addrs.nextElement();
-					if (isUsableAddress(addr) == false)
-						continue;
-					if (hostAddrCnt < n) {
-						hostAddrCnt++;
-						continue;
-					}
-					String host = addr.getHostAddress();
-					//if (addr instanceof Inet6Address)
-					//	host = "[" + host + "]";
-					return host;
-				}
-			}
-		}
-		catch(Exception e){};
-		return "";
+		String[] hostAddrs = getHostAddresses();
+		if (n < 0 || hostAddrs.length <= n) return "";
+		return hostAddrs[n];
 	}
 
 	////////////////////////////////////////////////
@@ -231,10 +239,10 @@ public class HostInterface
 
 	public final static boolean hasIPv4Addresses()
 	{
-		int addrCnt = getNHostAddresses();
-		for (int n=0; n<addrCnt; n++) {
-			String addr = getHostAddress(n);
-			if (isIPv4Address(addr) == true)
+		String[] hostAddrs = getHostAddresses();
+		for (int n = 0; n < hostAddrs.length; n++) {
+			String addr = hostAddrs[n];
+			if (isIPv4Address(addr))
 				return true;
 		}
 		return false;
@@ -242,10 +250,10 @@ public class HostInterface
 
 	public final static boolean hasIPv6Addresses()
 	{
-		int addrCnt = getNHostAddresses();
-		for (int n=0; n<addrCnt; n++) {
-			String addr = getHostAddress(n);
-			if (isIPv6Address(addr) == true)
+		String[] hostAddrs = getHostAddresses();
+		for (int n = 0; n < hostAddrs.length; n++) {
+			String addr = hostAddrs[n];
+			if (isIPv6Address(addr))
 				return true;
 		}
 		return false;
@@ -257,10 +265,10 @@ public class HostInterface
 
 	public final static String getIPv4Address()
 	{
-		int addrCnt = getNHostAddresses();
-		for (int n=0; n<addrCnt; n++) {
-			String addr = getHostAddress(n);
-			if (isIPv4Address(addr) == true)
+		String[] hostAddrs = getHostAddresses();
+		for (int n = 0; n < hostAddrs.length; n++) {
+			String addr = hostAddrs[n];
+			if (isIPv4Address(addr))
 				return addr;
 		}
 		return "";
@@ -268,10 +276,10 @@ public class HostInterface
 
 	public final static String getIPv6Address()
 	{
-		int addrCnt = getNHostAddresses();
-		for (int n=0; n<addrCnt; n++) {
-			String addr = getHostAddress(n);
-			if (isIPv6Address(addr) == true)
+		String[] hostAddrs = getHostAddresses();
+		for (int n = 0; n < hostAddrs.length; n++) {
+			String addr = hostAddrs[n];
+			if (isIPv6Address(addr))
 				return addr;
 		}
 		return "";

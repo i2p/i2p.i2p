@@ -94,11 +94,7 @@ public class SSDPSearchSocketList extends Vector<SSDPSearchSocket>
 				bindAddresses[i] = binds[i].getHostAddress();
 			}
 		}else{
-			int nHostAddrs = HostInterface.getNHostAddresses();
-			bindAddresses = new String[nHostAddrs]; 
-			for (int n=0; n<nHostAddrs; n++) {
-				bindAddresses[n] = HostInterface.getHostAddress(n);
-			}
+			bindAddresses = HostInterface.getHostAddresses();
 		}		
 		
 		for (int i = 0; i < bindAddresses.length; i++) {
@@ -109,6 +105,8 @@ public class SSDPSearchSocketList extends Vector<SSDPSearchSocket>
 						ssdpSearchSocket = new SSDPSearchSocket(bindAddresses[i],port ,multicastIPv6 );
 					else
 						ssdpSearchSocket = new SSDPSearchSocket(bindAddresses[i],port,multicastIPv4 );
+					// Skip addresses whose multicast socket could not be opened (#30).
+					if (ssdpSearchSocket.getSocket() == null) continue;
 					add(ssdpSearchSocket);
 				} catch (IOException ioe) {
 					Debug.warning("Failed bind to " + bindAddresses[i], ioe);

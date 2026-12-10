@@ -198,7 +198,8 @@ public class HTTPUSocket
 	{
 		 try {
 			InetAddress inetAddr = InetAddress.getByName(addr);
-			DatagramPacket dgmPacket = new DatagramPacket(msg.getBytes(), msg.length(), inetAddr, port);
+			byte[] msgBytes = msg.getBytes();
+			DatagramPacket dgmPacket = new DatagramPacket(msgBytes, msgBytes.length, inetAddr, port);
 			ssdpUniSock.send(dgmPacket);
 		}
 		catch (Exception e) {
