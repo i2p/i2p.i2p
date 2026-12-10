@@ -136,6 +136,8 @@ class LookupDestJob extends JobImpl {
                             name = null;
                             // h and name both null, runJob will fail immediately
                         }
+                    } else {
+                        name = null;
                     }
                 } else {
                     // base32 decode fail
