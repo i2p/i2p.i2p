@@ -2659,12 +2659,10 @@ public class UDPTransport extends TransportImpl {
             long lastSend = peer.getLastSendFullyTime();
             long lastRecv = peer.getLastReceiveTime();
             long now = _context.clock().now();
-            int inboundActive = peer.expireInboundMessages();
             if ( (lastSend > 0) && (lastRecv > 0) ) {
                 if ( (now - lastSend > MAX_IDLE_TIME) && 
                      (now - lastRecv > MAX_IDLE_TIME) && 
-                     (peer.getConsecutiveFailedSends() > 0) &&
-                     (inboundActive <= 0)) {
+                     (peer.getConsecutiveFailedSends() > 0)) {
                     // peer is waaaay idle, drop the con and queue it up as a new con
                     dropPeer(peer, false, "proactive reconnection");
                     msg.timestamp("peer is really idle, dropping con and reestablishing");
@@ -3797,6 +3795,7 @@ public class UDPTransport extends TransportImpl {
             _runCount++;
 
                 for (PeerState peer : _peersByIdent.values()) {
+                    peer.expireInboundMessages();
                     long inactivityCutoff;
                     // if we offered to introduce them, or we used them as introducer in last 2 hours
                     if (peer.getWeRelayToThemAs() > 0 || peer.getIntroducerTime() > pingCutoff) {

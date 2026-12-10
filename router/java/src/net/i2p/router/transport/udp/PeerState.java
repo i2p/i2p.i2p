@@ -26,6 +26,7 @@ import net.i2p.router.util.CachedIteratorCollection;
 import net.i2p.router.util.CoDelPriorityBlockingQueue;
 import net.i2p.router.util.PriBlockingQueue;
 import net.i2p.util.ConcurrentHashSet;
+import net.i2p.util.LHMCache;
 import net.i2p.util.Log;
 import net.i2p.util.SimpleTimer2;
 
@@ -201,6 +202,12 @@ public class PeerState {
     private static final int MAX_SEND_MSGS_PENDING = 128;
 
     /**
+     *  Max _inboundMessages size
+     *  @since 0.9.72
+     */
+    private static final int MAX_INBOUND_MESSAGES = 64;
+
+    /**
      * IPv4 Min MTU
      *
      * 596 gives us 588 IP byes, 568 UDP bytes, and with an SSU data message,
@@ -325,7 +332,7 @@ public class PeerState {
         else
             _rttDeviation = _rtt;
 
-        _inboundMessages = new HashMap<Long, InboundMessageState>(8);
+        _inboundMessages = new LHMCache<Long, InboundMessageState>(MAX_INBOUND_MESSAGES);
         _outboundMessages = new CachedIteratorCollection<OutboundMessageState>();
         _outboundQueue = new PriBlockingQueue<OutboundMessageState>(ctx, "UDP-PeerState", 32);
         _remotePeer = remotePeer;
