@@ -2,8 +2,9 @@ package net.i2p.client.streaming.impl;
 
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 
 import net.i2p.I2PAppContext;
 import net.i2p.client.streaming.RouterRestartException;
@@ -31,7 +32,7 @@ class ConnectionHandler {
     private final SimpleTimer2 _timer;
     private volatile boolean _active;
     private int _acceptTimeout;
-    private boolean _restartPending;
+    private ListenState _listenState = new ListenState();
     
     /** max time after receiveNewSyn() and before the matched accept() */
     private static final int DEFAULT_ACCEPT_TIMEOUT = 3*1000;
@@ -60,18 +61,16 @@ class ConnectionHandler {
      * @since 0.9.34
      */
     public synchronized void setRestartPending() { 
-        _restartPending = true;
+        _listenState.restartPending = true;
         setActive(false);
     }
 
     public synchronized void setActive(boolean active) { 
-        // FIXME active=false this only kills for one thread in accept()
-        // if there are more, they won't get a poison packet.
         if (_log.shouldInfo())
             _log.info("setActive(" + active + ") called, previously " + _active, new Exception("I did it"));
-        // if starting, clear any old poison
+        // if starting, clear any old packets
         if (active && !_active) {
-            _restartPending = false;
+            _listenState = new ListenState();
             _synQueue.clear();
         }
         boolean wasActive = _active;
@@ -79,8 +78,9 @@ class ConnectionHandler {
         if (wasActive && !active) {
             // stopping, clear any pending sockets
             _synQueue.clear();
-            _synQueue.offer(new PoisonPacket());
         }
+        if (wasActive != active)
+            notifyAll();
     }
 
     public synchronized boolean getActive() { return _active; }
@@ -116,6 +116,9 @@ class ConnectionHandler {
         // also check if expiration of the head is long past for overload detection with peek() ?
         boolean success = _synQueue.offer(packet); // fail immediately if full
         if (success) {
+            synchronized (this) {
+                notify();
+            }
             _timer.addEvent(new TimeoutSyn(packet), _acceptTimeout);
         } else {
             if (_log.shouldLog(Log.WARN))
@@ -144,101 +147,100 @@ class ConnectionHandler {
         if (_log.shouldLog(Log.DEBUG))
             _log.debug("Accept("+ timeoutMs+") called");
 
-        long expiration = timeoutMs + _context.clock().now();
+        final long expiration = timeoutMs + _context.clock().now();
+        final ListenState state;
+        synchronized (this) {
+            state = _listenState;
+        }
         while (true) {
-            if ( (timeoutMs > 0) && (expiration < _context.clock().now()) )
-                throw new SocketTimeoutException("accept() timed out");
-            if (!_active) {
-                // fail all the ones we had queued up
-                while(true) {
-                    Packet packet = _synQueue.poll(); // fails immediately if empty
-                    if (packet == null || packet.getOptionalDelay() == PoisonPacket.POISON_MAX_DELAY_REQUEST)
+            Packet syn = null;
+            List<Packet> reset = null;
+            boolean closed = false;
+            boolean restart = false;
+            synchronized (this) {
+                while (true) {
+                    if (!_active || state != _listenState) {
+                        closed = true;
+                        restart = state.restartPending;
+                        // fail all the ones we had queued up
+                        if (!_synQueue.isEmpty()) {
+                            reset = new ArrayList<Packet>(_synQueue.size());
+                            for (Packet packet = _synQueue.poll(); packet != null; packet = _synQueue.poll())
+                                reset.add(packet);
+                        }
                         break;
-                    sendReset(packet);
+                    }
+                    if ((timeoutMs > 0) && (expiration < _context.clock().now()))
+                        throw new SocketTimeoutException("accept() timed out");
+                    if (_log.shouldLog(Log.DEBUG))
+                        _log.debug("Accept("+ timeoutMs+"): active=" + _active + " queue: "
+                                   + _synQueue.size());
+                    syn = _synQueue.poll();
+                    if (syn != null)
+                        break;
+                    long remaining = expiration - _context.clock().now();
+                    if (timeoutMs > 0 && remaining < 1)
+                        throw new SocketTimeoutException("accept() timed out");
+                    try {
+                        if (timeoutMs <= 0)
+                            wait(); // waits forever
+                        else
+                            wait(remaining); // waits the specified time max
+                    } catch (InterruptedException ie) {
+                        ConnectException ce = new ConnectException("Interrupted accept()");
+                        ce.initCause(ie);
+                        throw ce;
+                    }
                 }
-                if (_restartPending)
+            }
+
+            if (closed) {
+                if (reset != null) {
+                    for (Packet packet : reset)
+                        sendReset(packet);
+                }
+                if (restart)
                     throw new RouterRestartException();
                 throw new ConnectException("ServerSocket closed");
             }
-            
-            Packet syn = null;
-            while ( _active && syn == null) {
-                if (_log.shouldLog(Log.DEBUG))
-                    _log.debug("Accept("+ timeoutMs+"): active=" + _active + " queue: " 
-                               + _synQueue.size());
-                if (timeoutMs <= 0) {
-                    try {
-                       syn = _synQueue.take(); // waits forever
-                    } catch (InterruptedException ie) {
-                       ConnectException ce = new ConnectException("Interrupted accept()");
-                       ce.initCause(ie);
-                       throw ce;
-                    }
-                } else {
-                    long remaining = expiration - _context.clock().now();
-                    // (dont think this applies anymore for LinkedBlockingQueue)
-                    // BUGFIX
-                    // The specified amount of real time has elapsed, more or less. 
-                    // If timeout is zero, however, then real time is not taken into consideration 
-                    // and the thread simply waits until notified.
-                    if (remaining < 1)
-                        break;
-                    try {
-                        syn = _synQueue.poll(remaining, TimeUnit.MILLISECONDS); // waits the specified time max
-                    } catch (InterruptedException ie) {
-                       ConnectException ce = new ConnectException("Interrupted accept()");
-                       ce.initCause(ie);
-                       throw ce;
-                    }
-                    break;
+
+            // deal with forged / invalid syn packets in _manager.receiveConnection()
+
+            // Handle both SYN and non-SYN packets in the queue
+            if (syn.isFlagSet(Packet.FLAG_SYNCHRONIZE)) {
+                // We are single-threaded here, so this is
+                // a good place to check for dup SYNs and drop them
+                Destination from = syn.getOptionalFrom();
+                if (from == null) {
+                    if (_log.shouldLog(Log.WARN))
+                        _log.warn("Dropping SYN packet with no FROM: " + syn);
+                    // drop it
+                    continue;
                 }
-            }
-
-            if (syn != null) {
-                if (syn.getOptionalDelay() == PoisonPacket.POISON_MAX_DELAY_REQUEST) {
-                    if (_restartPending)
-                        throw new RouterRestartException();
-                    throw new ConnectException("ServerSocket closed");
+                if (syn.getSequenceNum() != 0) {
+                    // spec requires SYN seq number is zero
+                    // drop now to prevent issues in CPH.receivePacket()
+                    // and MIS.canAccept()
+                    if (_log.shouldWarn())
+                        _log.warn("Dropping SYN packet with nonzero seq num: " + syn);
+                    continue;
                 }
-
-                // deal with forged / invalid syn packets in _manager.receiveConnection()
-
-                // Handle both SYN and non-SYN packets in the queue
-                if (syn.isFlagSet(Packet.FLAG_SYNCHRONIZE)) {
-                    // We are single-threaded here, so this is
-                    // a good place to check for dup SYNs and drop them
-                    Destination from = syn.getOptionalFrom();
-                    if (from == null) {
+                Connection oldcon = _manager.getConnectionByOutboundId(syn.getReceiveStreamId());
+                if (oldcon != null) {
+                    // His ID not guaranteed to be unique to us, but probably is...
+                    // only drop it on a destination match too
+                    if (from.equals(oldcon.getRemotePeer())) {
                         if (_log.shouldLog(Log.WARN))
-                            _log.warn("Dropping SYN packet with no FROM: " + syn);
-                        // drop it
+                            _log.warn("Dropping dup SYN: " + syn);
                         continue;
                     }
-                    if (syn.getSequenceNum() != 0) {
-                        // spec requires SYN seq number is zero
-                        // drop now to prevent issues in CPH.receivePacket()
-                        // and MIS.canAccept()
-                        if (_log.shouldWarn())
-                            _log.warn("Dropping SYN packet with nonzero seq num: " + syn);
-                        continue;
-                    }
-                    Connection oldcon = _manager.getConnectionByOutboundId(syn.getReceiveStreamId());
-                    if (oldcon != null) {
-                        // His ID not guaranteed to be unique to us, but probably is...
-                        // only drop it on a destination match too
-                        if (from.equals(oldcon.getRemotePeer())) {
-                            if (_log.shouldLog(Log.WARN))
-                                _log.warn("Dropping dup SYN: " + syn);
-                            continue;
-                        }
-                    }
-                    Connection con = _manager.receiveConnection(syn);
-                    if (con != null)
-                        return con;
-                } else {
-                    reReceivePacket(syn);
-                    // ... and keep looping
                 }
+                Connection con = _manager.receiveConnection(syn);
+                if (con != null)
+                    return con;
+            } else {
+                reReceivePacket(syn);
+                // ... and keep looping
             }
             // keep looping...
         }
@@ -328,23 +330,11 @@ class ConnectionHandler {
     }
 
     /**
-     * Simple end-of-queue marker.
-     * The standard class limits the delay to POISON_MAX_DELAY_REQUEST so
-     * an evil user can't use this to shut us down
+     * State for one listening period.
+     * An accept() call keeps the state it joined, so an immediate reopen
+     * cannot pull an old waiter into the new listening period.
      */
-    private static class PoisonPacket extends Packet {
-        public static final int POISON_MAX_DELAY_REQUEST = Packet.MAX_DELAY_REQUEST + 1;
-
-        public PoisonPacket() {
-            super(null);
-        }
-
-        @Override
-        public int getOptionalDelay() { return POISON_MAX_DELAY_REQUEST; }
-
-        @Override
-        public String toString() {
-            return "POISON";
-        }
+    private static class ListenState {
+        boolean restartPending;
     }
 }
