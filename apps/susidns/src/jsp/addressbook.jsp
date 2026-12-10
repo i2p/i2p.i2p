@@ -39,19 +39,19 @@
 <jsp:useBean id="version" class="i2p.susi.dns.VersionBean" scope="application" />
 <jsp:useBean id="book" class="i2p.susi.dns.NamingServiceBean" scope="session" />
 <jsp:useBean id="intl" class="i2p.susi.dns.Messages" scope="application" />
-<%
-   String importMessages = null;
-   if (intl._t("Import").equals(request.getParameter("action"))) {
-       RequestWrapper wrequest = new RequestWrapper(request);
-       importMessages = book.importFile(wrequest);
-   }
-%>
 <jsp:setProperty name="book" property="*" />
 <% book.storeMethod(request.getMethod()); %>
 <jsp:setProperty name="book" property="resetDeletionMarks" value="1"/>
 <c:forEach items="${paramValues.checked}" var="checked">
 <jsp:setProperty name="book" property="markedForDeletion" value="${checked}"/>
 </c:forEach>
+<%
+    String importMessages = null;
+    if (intl._t("Import").equals(request.getParameter("action"))) {
+        RequestWrapper wrequest = new RequestWrapper(request);
+        importMessages = book.importFile(wrequest);
+    }
+%>
 <!DOCTYPE html>
 <html>
 <head>
@@ -292,11 +292,11 @@ ${book.loadBookMessages}
     }  // haveImagegen
     if (isConflicts) {
 %>
-${addr.displayName}
+<c:out value="${addr.displayName}" />
 <%
     }  else {
 %>
-<a href="http://${addr.name}/" target="_top">${addr.displayName}</a>
+<a href="http://<c:out value="${addr.name}" />" target="_top"><c:out value="${addr.displayName}" /></a>
 <%
     }
 %>
@@ -305,15 +305,15 @@ ${addr.displayName}
 <td class="helper">
 <%
    if (!isConflicts) {
-       %><a href="http://${addr.name}/?i2paddresshelper=${addr.destination}" target="_blank" title="<%=intl._t("Helper link to share host address with option to add to address book")%>">link</a><%
+       %><a href="http://<c:out value="${addr.name}" />/?i2paddresshelper=${addr.destination}" target="_blank" title="<%=intl._t("Helper link to share host address with option to add to address book")%>">link</a><%
     }
 %>
 </td>
-<td class="names"><span class="addrhlpr"><a href="details?h=${addr.name}&amp;book=${book.book}" title="<%=intl._t("More information on this entry")%>"><%=intl._t("details")%></a></span></td>
-<td class="destinations"><div class="destaddress resetScrollLeft" name="dest_${addr.name}" width="200px" tabindex="0">${addr.destination}</div></td>
+<td class="names"><span class="addrhlpr"><a href="details?h=<c:out value="${addr.name}" />&amp;book=${book.book}" title="<%=intl._t("More information on this entry")%>"><%=intl._t("details")%></a></span></td>
+<td class="destinations"><div class="destaddress resetScrollLeft" name="dest_<c:out value="${addr.name}" />" width="200px" tabindex="0">${addr.destination}</div></td>
 
 <c:if test="${book.validBook}">
-<td class="checkbox"><input type="checkbox" name="checked" value="${addr.name}" title="<%=intl._t("Mark for deletion")%>"></td>
+<td class="checkbox"><input type="checkbox" name="checked" value="<c:out value="${addr.name}" />" title="<%=intl._t("Mark for deletion")%>"></td>
 </c:if>
 
 </tr>

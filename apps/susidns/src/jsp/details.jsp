@@ -91,6 +91,8 @@
                     %><br><br><h4><%=intl._t("Router Address Book Entry")%></h4><%
                 }
                 String b32 = addr.getB32();
+                String escName = net.i2p.data.DataHelper.escapeHTML(addr.getName());
+                String escDisplay = net.i2p.data.DataHelper.escapeHTML(addr.getDisplayName());
 %>
 <jsp:setProperty name="book" property="trClass"	value="0" />
 <% if (showNotes) { %>
@@ -107,11 +109,11 @@
 <%
    if (!isConflicts) {
 %>
-<a href="http://<%=addr.getName()%>/" target="_top"><%=addr.getDisplayName()%></a>
+<a href="http://<%=escName%>/" target="_top"><%=escDisplay%></a>
 <%
    } else {
 %>
-<%=addr.getDisplayName()%>
+<%=escDisplay%>
 <%
    }
 %>
@@ -126,11 +128,11 @@
 <%
        if (!isConflicts) {
 %>
-<a href="http://<%=addr.getName()%>/" target="_top"><%=addr.getName()%></a>
+<a href="http://<%=escName%>/" target="_top"><%=escName%></a>
 <%
        } else {
 %>
-<%=addr.getName()%>
+<%=escName%>
 <%
        }
 %>
@@ -154,7 +156,7 @@
 %>
 <tr class="list${book.trClass}">
 <td><%=intl._t("Address Helper")%></td>
-<td><a href="http://<%=addr.getName()%>/?i2paddresshelper=<%=addr.getDestination()%>" target="_top"><%=intl._t("link")%></a></td>
+<td><a href="http://<%=escName%>/?i2paddresshelper=<%=addr.getDestination()%>" target="_top"><%=intl._t("link")%></a></td>
 </tr>
 <%
        }
@@ -262,11 +264,11 @@
                 if (haveImagegen) {
 %>
 <div id="visualid">
-<h3><%=intl._t("Visual Identification for")%> <span id="idAddress"><%=addr.getName()%></span></h3>
+<h3><%=intl._t("Visual Identification for")%> <span id="idAddress"><%=escName%></span></h3>
 <table>
 <tr>
 <td><img src="/imagegen/id?s=256&amp;c=<%=addr.getB64().replace("=", "%3d")%>" width="256" height="256"></td>
-<td><img src="/imagegen/qr?s=384&amp;t=<%=addr.getName()%>&amp;c=http%3a%2f%2f<%=addr.getName()%>%2f%3fi2paddresshelper%3d<%=addr.getDestination()%>"></td>
+<td><img src="/imagegen/qr?s=384&amp;t=<%=escName%>&amp;c=http%3a%2f%2f<%=escName%>%2f%3fi2paddresshelper%3d<%=addr.getDestination()%>"></td>
 </tr>
 <tr>
 <td colspan="2"><a class="fakebutton" href="/imagegen" title="<%=intl._t("Create your own identification images")%>" target="_blank"><%=intl._t("Launch Image Generator")%></a></td>

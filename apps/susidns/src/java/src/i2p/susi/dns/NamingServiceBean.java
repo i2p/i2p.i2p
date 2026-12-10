@@ -653,71 +653,85 @@ public class NamingServiceBean extends AddressbookBean
 		OutputStream out = null;
 		File tmp = null;
 		SingleFileNamingService sfns = null;
-		try {
-			// non-null but zero bytes if no file entered, don't know why
-			if (in == null || in.available() <= 0) {
-				return styleMessage(_t("You must enter a file"));
-			}
-			// copy to temp file
-			tmp = new File(_context.getTempDir(), "susidns-import-" + _context.random().nextLong() + ".txt");
-			out = new FileOutputStream(tmp);
-			DataHelper.copy(in, out);
+        if ("POST".equals(method) &&
+                (serial != null && serial.equals(lastSerial))) {
+            try {
+                // non-null but zero bytes if no file entered, don't know why
+                if (in == null || in.available() <= 0) {
+                    return styleMessage(_t("You must enter a file"));
+                }
+                // copy to temp file
+                tmp = new File(_context.getTempDir(), "susidns-import-" + _context.random().nextLong() + ".txt");
+                out = new FileOutputStream(tmp);
+                DataHelper.copy(in, out);
+                in.close();
+                in = null;
+                out.close();
+                out = null;
+                // new SingleFileNamingService
+                sfns = new SingleFileNamingService(_context, tmp.getAbsolutePath());
+                // getEntries, copy over
+                Map<String, Destination> entries = sfns.getEntries();
+                int count = entries.size();
+                if (count <= 0) {
+                    return styleMessage(_t("No entries found in file"));
+                } else {
+                    NamingService service = getNamingService();
+                    int added = 0, dup = 0;
+                    Properties nsOptions = new Properties();
+                    nsOptions.setProperty("list", getFileName());
+                    String now = Long.toString(_context.clock().now());
+                    nsOptions.setProperty("m", now);
+                    String filename = wrequest.getFilename("file");
+                    if (filename != null)
+                        nsOptions.setProperty("s", _t("Imported from file {0}", filename));
+                    else
+                        nsOptions.setProperty("s", _t("Imported from file"));
+                    for (Map.Entry<String, Destination> e : entries.entrySet()) {
+                        String host = e.getKey();
+                        Destination dest = e.getValue();
+                        boolean ok = service.putIfAbsent(host, dest, nsOptions);
+                        if (ok)
+                            added++;
+                        else
+                            dup++;
+                    }
+                    StringBuilder buf = new StringBuilder(128);
+                    if (added > 0)
+                        buf.append(styleMessage(ngettext("Loaded {0} entry from file",
+                            "Loaded {0} entries from file",
+                            added)));
+                    if (dup > 0)
+                        buf.append(styleMessage(ngettext("Skipped {0} duplicate entry from file",
+                            "Skipped {0} duplicate entries from file",
+                            dup)));
+                    return buf.toString();
+                }
+            } catch (IOException ioe) {
+                return styleMessage(_t("Import from file failed") + " - " + ioe);
+            } finally {
+                if (in != null)
+                    try {
                         in.close();
-                        in = null;
+                    } catch (IOException ioe) {
+                    }
+                if (out != null)
+                    try {
                         out.close();
-                        out = null;
-			// new SingleFileNamingService
-			sfns = new SingleFileNamingService(_context, tmp.getAbsolutePath());
-			// getEntries, copy over
-			Map<String, Destination> entries = sfns.getEntries();
-			int count = entries.size();
-			if (count <= 0) {
-				return styleMessage(_t("No entries found in file"));
-			} else {
-				NamingService service = getNamingService();
-				int added = 0, dup = 0;
-				Properties nsOptions = new Properties();
-				nsOptions.setProperty("list", getFileName());
-	                        String now = Long.toString(_context.clock().now());
-	                       	nsOptions.setProperty("m", now);
-				String filename = wrequest.getFilename("file");
-				if (filename != null)
-					nsOptions.setProperty("s", _t("Imported from file {0}", filename));
-				else
-					nsOptions.setProperty("s", _t("Imported from file"));
-				for (Map.Entry<String, Destination> e : entries.entrySet()) {
-					String host = e.getKey();
-					Destination dest = e.getValue();
-					boolean ok = service.putIfAbsent(host, dest, nsOptions);
-					if (ok)
-						added++;
-					else
-						dup++;
-				}
-				StringBuilder buf = new StringBuilder(128);
-				if (added > 0)
-					buf.append(styleMessage(ngettext("Loaded {0} entry from file",
-				                                         "Loaded {0} entries from file",
-				                                         added)));
-				if (dup > 0)
-					buf.append(styleMessage(ngettext("Skipped {0} duplicate entry from file",
-				                                         "Skipped {0} duplicate entries from file",
-				                                         dup)));
-				return buf.toString();
-			}
-		} catch (IOException ioe) {
-			return styleMessage(_t("Import from file failed") + " - " + ioe);
-		} finally {
-			if (in != null)
-				try { in.close(); } catch (IOException ioe) {}
-			if (out != null)
-				try { out.close(); } catch (IOException ioe) {}
-			// shutdown SFNS
-			if (sfns != null)
-			    sfns.shutdown();
-			if (tmp != null)
-			    tmp.delete();
-		}
+                    } catch (IOException ioe) {
+                    }
+                // shutdown SFNS
+                if (sfns != null)
+                    sfns.shutdown();
+                if (tmp != null)
+                    tmp.delete();
+            }
+        } else {
+            message = _t("Invalid form submission, probably because you used the \"back\" or \"reload\" button on your browser. Please resubmit.")
+                      + ' ' +
+                      _t("If the problem persists, verify that you have cookies enabled in your browser.");
+            return styleMessage(message);
+        }
 	}
 
 	/**
