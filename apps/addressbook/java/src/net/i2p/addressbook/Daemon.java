@@ -704,7 +704,7 @@ class Daemon {
                     } else {
                         old++;
                     }
-                } catch (DataFormatException dfe) {
+                } catch (DataFormatException | RuntimeException dfe) {
                     if (log != null)
                         log.append("Invalid b64 for " + key + " From: " + addressbook.getLocation());
                     invalid++;
