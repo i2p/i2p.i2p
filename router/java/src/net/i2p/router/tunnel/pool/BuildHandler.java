@@ -322,7 +322,16 @@ class BuildHandler implements Runnable {
             _log.info(msg.getUniqueId() + ": Handling the reply after " + rtt + ", delayed " + delay + " waiting for " + cfg);
         
         List<Integer> order = cfg.getReplyOrder();
-        BuildReplyHandler.Result statuses[] = _buildReplyHandler.decrypt(msg, cfg, order);
+        BuildReplyHandler.Result statuses[];
+        try {
+            statuses = _buildReplyHandler.decrypt(msg, cfg, order);
+        } catch (RuntimeException re) {
+            // request/reply encryption type mismatch
+            if (_log.shouldWarn())
+                _log.warn("Reply decrypt error", re);
+            _exec.buildComplete(cfg, BAD_RESPONSE);
+            return;
+        }
         if (statuses != null) {
             boolean allAgree = true;
             int allocated = 0;
