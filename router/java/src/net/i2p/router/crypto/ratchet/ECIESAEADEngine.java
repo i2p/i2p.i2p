@@ -1494,6 +1494,11 @@ public final class ECIESAEADEngine {
             // shouldn't have two forwards or two reverses
             if (nextKeys == null)
                 nextKeys = new ArrayList<NextSessionKey>(2);
+            if (nextKeys.size() >= 2) {
+                if (_log.shouldWarn())
+                    _log.warn("Excess next key blocks");
+                return;
+            }
             nextKeys.add(next);
         }
 
