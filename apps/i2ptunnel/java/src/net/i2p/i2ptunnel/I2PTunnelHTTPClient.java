@@ -46,6 +46,7 @@ import net.i2p.util.InternalSocket;
 import net.i2p.util.Log;
 import net.i2p.util.LHMCache;
 import net.i2p.util.PortMapper;
+import net.i2p.util.SystemVersion;
 
 /**
  * Act as a mini HTTP proxy, handling various different types of requests,
@@ -83,7 +84,7 @@ public class I2PTunnelHTTPClient extends I2PTunnelHTTPClientBase implements Runn
     // Longest valid Destination Base64. In sync with the private AddressBook.MAX_DEST_LENGTH,
     private static final int MAX_AHELPER_LENGTH = 616;
 
-    private static final int MAX_HOSTS = 1000;
+    private static final int MAX_HOSTS = SystemVersion.isSlow() ? 64 : 256;
 
     /**
     *  Map of hostname to base64 destination for destinations collected
