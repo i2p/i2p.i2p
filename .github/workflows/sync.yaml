@@ -10,6 +10,9 @@
 #
 # Authentication is handled by the GITHUB_TOKEN secret provided by GitHub Actions.
 
+permissions:
+  contents: write
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -17,7 +20,7 @@ jobs:
       - name: Validate Github Actions Environment
         run: if [ "$GITHUB_ACTIONS" != "true" ]; then echo 'This script must be run in a GitHub Actions environment.'; exit 1; fi
       - name: Checkout GitHub Mirror
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Configure Git
@@ -60,7 +63,9 @@ jobs:
           git push origin master
 name: Sync Primary Repository to GitHub Mirror
 "on":
-  push: {}
+  push:
+    branches:
+      - master
   schedule:
     - cron: 0 0 * * *
   workflow_dispatch: {}
