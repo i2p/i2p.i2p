@@ -3,9 +3,13 @@
  * I2NP: Throw checked exception on negative DSM timestamp (Gitea #552)
  * i2ptunnel: Limit addresshelper cache size (Gitea #550)
  * Naming: Fix looping on invalid b33 (Gitea #551)
+ * UPnP: Apply upstream cybergarage v2.2.0 changes
+ * Ratchet: Limit next key blocks to two per frame, as per spec
  * SSU2: Limit inbound message fragment map size (Gitea #547)
  * SusiDNS: Don't skip nonce check when password is enabled (Gitea #553)
- * Tunnels: Add tunnel message bounds check (Gitea #548)
+ * Tunnels:
+   - Add tunnel message bounds check (Gitea #548)
+   - Catch runtime exception on build request/reply type mismatch
 
 2026-12-06 zzz
  * i2psnark: Add base-uri to CSP (GH #287)
