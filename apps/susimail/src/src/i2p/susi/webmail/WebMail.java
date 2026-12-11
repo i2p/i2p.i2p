@@ -2938,6 +2938,11 @@ public class WebMail extends HttpServlet
 			}
 			String name2 = FilenameUtil.sanitizeFilename(name);
 			String name3 = FilenameUtil.encodeFilenameRFC5987(name);
+			if (name2.isEmpty() || name2.equals(".") || name2.equals("..")) {
+				// Don't use an empty or relative name in the header or the ZIP
+				name2 = "attachment";
+				name3 = name2;
+			}
 			response.setHeader("Cache-Control", "public, max-age=604800");
 			if (isRaw) {
 				OutputStream out = null;
@@ -2980,7 +2985,8 @@ public class WebMail extends HttpServlet
 					response.setContentType( "application/zip; name=\"" + name2 + ".zip\"" );
 					response.addHeader("Content-Disposition", "attachment; filename=\"" + name2 + ".zip\"; " +
 					                   "filename*=" + name3 + ".zip");
-					ZipEntry entry = new ZipEntry( name );
+					// The name inside the archive must be safe too, not just the HTTP filename.
+					ZipEntry entry = new ZipEntry(name2);
 					zip.putNextEntry( entry );
 					// was 2
 					part.decode(0, new OutputStreamBuffer(zip));
