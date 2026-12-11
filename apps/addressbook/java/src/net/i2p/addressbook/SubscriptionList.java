@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -94,9 +95,11 @@ class SubscriptionList implements Iterable<AddressBook> {
             lastFetched = Collections.<String, String>emptyMap();
         }
         for (String location : locations) {
-            this.subscriptions.add(new Subscription(location, etags.get(location),
-                                   lastModified.get(location),
-                                   lastFetched.get(location)));
+            // ConfigParser converts keys to lower case
+            String loclc = location.toLowerCase(Locale.US);
+            this.subscriptions.add(new Subscription(location, etags.get(loclc),
+                                   lastModified.get(loclc),
+                                   lastFetched.get(loclc)));
         }
     }
     
