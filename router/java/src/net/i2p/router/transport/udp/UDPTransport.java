@@ -982,8 +982,8 @@ public class UDPTransport extends TransportImpl {
             if (pq != null) {
                 if (pq.indexOf('4') >= 0) {
                     // ensure both his and our MTU are big enough
-                    String ip = addr.getHost();
-                    boolean ipv6 = ip != null && ip.indexOf(':') >= 0;
+                    // use caps to determine the family of a hostless introducer
+                    boolean ipv6 = TransportUtil.isIPv6(addr);
                     int mtu = 0;
                     String smtu = addr.getOption("mtu");
                     if (smtu != null) {
