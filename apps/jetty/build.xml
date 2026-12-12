@@ -30,7 +30,7 @@
     </condition>
 
     <property name="jetty.base" value="jetty-home-${jetty.ver.build}" />
-    <property name="jetty.sha1" value="bb0ce8db30693fa4c1450983434029e7441b8d4f" />
+    <property name="jetty.sha1" value="977fef59fb4c870c6b6def7ae879ce8f7e169467" />
     <property name="jetty.filename" value="${jetty.base}.zip" />
     <property name="jetty.url" value="https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-home/${jetty.ver.build}/${jetty.filename}" />
     <property name="verified.filename" value="verified.txt" />
@@ -253,7 +253,7 @@
         <jar destfile="jettylib/jetty-util.jar" update="true" filesetmanifest="mergewithoutmain" >
 -->
         <jar destfile="jettylib/jetty-util.jar" update="true" >
-            <zipfileset src="${jetty.base}/lib/logging/slf4j-api-2.0.17.jar" />
+            <zipfileset src="${jetty.base}/lib/logging/slf4j-api-2.0.20.jar" />
         </jar>
     </target>
 
