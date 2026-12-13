@@ -15,7 +15,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
-import java.util.IdentityHashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.TreeSet;
@@ -647,16 +647,19 @@ public class JobQueue {
      */
     private void updateJobTimings(long delta) {
         // A recurring job may have requeued itself while still running.
-        Set<JobTiming> updated = Collections.newSetFromMap(new IdentityHashMap<JobTiming, Boolean>());
+        // JobTiming does not override equals/hashCode, so a plain HashSet
+        // deduplicates by identity. Skip null timings (PoisonJob at
+        // shutdown), as getMaxLag() does.
+        Set<JobTiming> updated = new HashSet<JobTiming>();
         synchronized (_jobLock) {
             for (Job j : _timedJobs) {
                 JobTiming timing = j.getTiming();
-                if (updated.add(timing))
+                if (timing != null && updated.add(timing))
                     timing.offsetChanged(delta);
             }
             for (Job j : _readyJobs) {
                 JobTiming timing = j.getTiming();
-                if (updated.add(timing))
+                if (timing != null && updated.add(timing))
                     timing.offsetChanged(delta);
             }
         }
@@ -665,7 +668,7 @@ public class JobQueue {
                 Job job = runner.getCurrentJob();
                 if (job != null) {
                     JobTiming timing = job.getTiming();
-                    if (updated.add(timing))
+                    if (timing != null && updated.add(timing))
                         timing.offsetChanged(delta);
                 }
             }

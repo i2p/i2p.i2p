@@ -1,6 +1,8 @@
 package net.i2p.router;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -97,6 +99,29 @@ public final class JobQueueClockShiftRegression {
                 check(readyOrder.equals(new ArrayList<>(ready)),
                       "clock shifts preserve ready-queue order");
             }
+            // Shutdown sentinel: the real PoisonJob (null timing) still
+            // queued, as shutdown() offers it directly to _readyJobs and a
+            // clock shift may race it. Must not NPE (cf. getMaxLag()).
+            boolean poisonOk;
+            try {
+                Class<?> poisonClass = Class.forName("net.i2p.router.JobQueue$PoisonJob");
+                Constructor<?> poisonCtor = poisonClass.getDeclaredConstructor();
+                poisonCtor.setAccessible(true);
+                Job poison = (Job) poisonCtor.newInstance();
+                ready.offer(poison);
+                long[] beforePoison = times(jobs.get(0).getTiming());
+                update.invoke(queue, -1000L);
+                long[] afterPoison = times(jobs.get(0).getTiming());
+                poisonOk = ready.contains(poison)
+                        && afterPoison[0] == beforePoison[0] - 1000L;
+            } catch (InvocationTargetException e) {
+                System.out.println("FAIL-DETAIL: clock update with PoisonJob queued threw: " + e.getCause());
+                poisonOk = false;
+            } catch (Exception e) {
+                System.out.println("FAIL-DETAIL: setting up PoisonJob check failed: " + e);
+                poisonOk = false;
+            }
+            check(poisonOk, "clock update with queued PoisonJob (null timing) does not throw and shifts others once");
             for (JobQueueRunner runner : runners.values())
                 check(runner.getState() == Thread.State.NEW, "queue runner was never started");
         } finally {
