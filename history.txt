@@ -1,3 +1,18 @@
+2026-12-13 zzz
+ * Data: Fix Destination.size() for P521 sig types
+ * Tunnels: Reduce and limit memory usage in FragmentHandler
+
+2026-12-12 zzz
+ * Build: Update to Jetty 12.0.42, Tomcat 9.0.125 (GH #203 #204 #313)
+
+2026-12-11 zzz
+ * Addressbook: Process stored metadata correctly for mixed-case URLs (GH #238)
+ * Build: Remove dead installer/c/ code
+ * SOCKS: Reject long usernames, passwords, and hostnames (GH #237)
+ * Susimail: Confine filenames inside attachments (GH #294)
+ * Tests: Fix gradle path to excluded test (GH #232)
+ * Tunnels: Bounds checks in FragmentHandler (GH #255)
+
 2026-12-10 zzz
  * Data: Check bounds in key certificate parsing (Gitea #549)
  * I2NP: Throw checked exception on negative DSM timestamp (Gitea #552)
