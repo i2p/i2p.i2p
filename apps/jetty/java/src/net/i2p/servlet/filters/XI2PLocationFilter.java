@@ -187,6 +187,8 @@ public class XI2PLocationFilter extends Handler.Wrapper {
 
         if (hashHeader == null) {
             String localAddr = Request.getLocalAddr(request);
+            if (localAddr == null)
+                return super.handle(request, response, callback);
             int localPort = Request.getLocalPort(request);
             Location loc = locationFor(localAddr + ':' + localPort);
             if (shouldRecheck(loc)) {
