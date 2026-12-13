@@ -30,7 +30,8 @@ class FragmentedMessage {
     private long _releasedAfter;
     private SimpleTimer2.TimedEvent _expireEvent;
     
-    private static final ByteCache _cache = ByteCache.getInstance(512, TrivialPreprocessor.PREPROCESSED_SIZE);
+    private static final int CACHE_SIZE = TrivialPreprocessor.PREPROCESSED_SIZE;
+    private static final ByteCache _cache = ByteCache.getInstance(512, CACHE_SIZE);
     // 64 is pretty absurd, 32 is too, most likely
     private static final int MAX_FRAGMENTS = 64;
     private static final int MAX_FRAGMENT_SIZE = 996;
@@ -79,7 +80,14 @@ class FragmentedMessage {
         if (_log.shouldLog(Log.DEBUG))
             _log.debug("Receive message " + _messageId + " fragment " + fragmentNum + " with " + length + " bytes (last? " + isLast + ") offset = " + offset);
         // we should just use payload[] and use an offset/length on it
-        ByteArray ba = _cache.acquire(); //new ByteArray(payload, offset, length); //new byte[length]);
+        ByteArray ba;
+        // reduce memory usage for small fragments
+        if (length >= CACHE_SIZE / 4) {
+            ba = _cache.acquire();
+        } else {
+            byte[] data = new byte[length];
+            ba = new ByteArray(data);
+        }
         System.arraycopy(payload, offset, ba.getData(), 0, length);
         ba.setValid(length);
         ba.setOffset(0);
@@ -124,7 +132,14 @@ class FragmentedMessage {
             return true;
         if (_log.shouldLog(Log.DEBUG))
             _log.debug("Receive message " + _messageId + " with " + length + " bytes (last? " + isLast + ") targetting " + toRouter + " / " + toTunnel + " offset=" + offset);
-        ByteArray ba = _cache.acquire(); // new ByteArray(payload, offset, length); // new byte[length]);
+        ByteArray ba;
+        // reduce memory usage for small fragments
+        if (length >= CACHE_SIZE / 4) {
+            ba = _cache.acquire();
+        } else {
+            byte[] data = new byte[length];
+            ba = new ByteArray(data);
+        }
         System.arraycopy(payload, offset, ba.getData(), 0, length);
         ba.setValid(length);
         ba.setOffset(0);
@@ -251,8 +266,9 @@ class FragmentedMessage {
         _releasedAfter = getLifetime();
         for (int i = 0; i <= _highFragmentNum; i++) {
             ByteArray ba = _fragments[i];
-            if ( (ba != null) && (ba.getData().length == TrivialPreprocessor.PREPROCESSED_SIZE) ) {
-                _cache.release(ba);
+            if (ba != null) {
+                if (ba.getData().length == CACHE_SIZE)
+                    _cache.release(ba);
                 _fragments[i] = null;
             }
         }

@@ -15,9 +15,11 @@ import net.i2p.data.i2np.I2NPMessageHandler;
 import net.i2p.data.i2np.UnknownI2NPMessage;
 import net.i2p.router.RouterContext;
 import net.i2p.util.ByteCache;
+import net.i2p.util.LHMCache;
 import net.i2p.util.Log;
 import net.i2p.util.SimpleByteCache;
 import net.i2p.util.SimpleTimer2;
+import net.i2p.util.SystemVersion;
 
 /**
  * Handle fragments at the endpoint of a tunnel, peeling off fully completed 
@@ -101,10 +103,11 @@ class FragmentHandler {
     private final boolean _isInbound;
     
     /** Maximum concurrent fragmented messages awaiting reassembly */
-    private static final int MAX_CONCURRENT_FRAGMENTED = 128;
+    private static final int MAX_CONCURRENT_FRAGMENTED = SystemVersion.isSlow() ? 32 : 64;
     /** don't wait more than this long to completely receive a fragmented message */
     static long MAX_DEFRAGMENT_TIME = 45*1000;
-    private static final ByteCache _cache = ByteCache.getInstance(512, TrivialPreprocessor.PREPROCESSED_SIZE);
+    private static final int CACHE_SIZE = TrivialPreprocessor.PREPROCESSED_SIZE;
+    private static final ByteCache _cache = ByteCache.getInstance(512, CACHE_SIZE);
 
     /**
      * For unit tests only, others use 3-arg constructor
@@ -122,7 +125,7 @@ class FragmentHandler {
     public FragmentHandler(RouterContext context, DefragmentedReceiver receiver, boolean isInbound) {
         _context = context;
         _log = context.logManager().getLog(FragmentHandler.class);
-        _fragmentedMessages = new HashMap<Long, FragmentedMessage>(16);
+        _fragmentedMessages = new FHLHMCache(MAX_CONCURRENT_FRAGMENTED);
         _receiver = receiver;
         _isInbound = isInbound;
         // all createRateStat in TunnelDispatcher
@@ -143,7 +146,8 @@ class FragmentHandler {
             if (_log.shouldLog(Log.WARN))
                 _log.warn("Unable to verify preprocessed data (pre.length=" 
                           + preprocessed.length + " len=" + length);
-            _cache.release(new ByteArray(preprocessed));
+            if (preprocessed.length == CACHE_SIZE)
+                _cache.release(new ByteArray(preprocessed));
             _context.statManager().addRateData("tunnel.corruptMessage", 1);
             return false;
         }
@@ -153,7 +157,8 @@ class FragmentHandler {
         while (preprocessed[offset] != (byte)0x00) {
             offset++; // skip the padding
             if (offset >= TrivialPreprocessor.PREPROCESSED_SIZE) {
-                _cache.release(new ByteArray(preprocessed));
+                if (preprocessed.length == CACHE_SIZE)
+                    _cache.release(new ByteArray(preprocessed));
                 // padding-only message, this is allowed by the spec
                 return false;
             }
@@ -209,15 +214,14 @@ class FragmentHandler {
             //
             // This is certainly interesting, to wrap the 1024-byte array in a new ByteArray
             // in order to put it in the pool, but it shouldn't cause any harm.
-            _cache.release(new ByteArray(preprocessed));
+            if (preprocessed.length == CACHE_SIZE)
+                _cache.release(new ByteArray(preprocessed));
         }
         return true;
     }
     
     public int getCompleteCount() { return _completed.get(); }
     public int getFailedCount() { return _failed.get(); }
-    
-    private static final ByteCache _validateCache = ByteCache.getInstance(512, TrivialPreprocessor.PREPROCESSED_SIZE);
     
     /**
      * Verify that the preprocessed data hasn't been modified by checking the 
@@ -253,7 +257,7 @@ class FragmentHandler {
         }
         paddingEnd++; // skip the last
         
-        ByteArray ba = _validateCache.acquire(); // larger than necessary, but always sufficient
+        ByteArray ba = _cache.acquire(); // larger than necessary, but always sufficient
         byte preV[] = ba.getData();
         int validLength = length - paddingEnd + HopProcessor.IV_LENGTH;
         System.arraycopy(preprocessed, paddingEnd, preV, 0, validLength - HopProcessor.IV_LENGTH);
@@ -263,7 +267,7 @@ class FragmentHandler {
         
         byte[] v = SimpleByteCache.acquire(Hash.HASH_LENGTH);
         _context.sha().calculateHash(preV, 0, validLength, v, 0);
-        _validateCache.release(ba);
+        _cache.release(ba);
         
         boolean eq = DataHelper.eq(v, 0, preprocessed, HopProcessor.IV_LENGTH, 4);
         if (!eq) {
@@ -417,25 +421,18 @@ class FragmentHandler {
             synchronized (_fragmentedMessages) {
                 msg = _fragmentedMessages.get(Long.valueOf(messageId));
                 if (msg == null) {
-                    if (_fragmentedMessages.size() >= MAX_CONCURRENT_FRAGMENTED) {
-                        if (_log.shouldWarn())
-                            _log.warn("Dropping msg " + messageId + " fragment 0 at tunnel endpoint, too many incomplete msgs");
-                        offset += size;
-                        return offset;
-                    }
                     msg = new FragmentedMessage(_context, messageId);
                     _fragmentedMessages.put(Long.valueOf(messageId), msg);
                 }
             }
 
             // synchronized is required, fragments may be arriving in different threads
+            boolean complete;
             synchronized(msg) {
                 boolean ok = msg.receive(preprocessed, offset, size, false, router, tunnelId);
                 if (!ok) return -1;
-                if (msg.isComplete()) {
-                    synchronized (_fragmentedMessages) {
-                        _fragmentedMessages.remove(Long.valueOf(messageId));
-                    }
+                complete = msg.isComplete();
+                if (complete) {
                     if (msg.getExpireEvent() != null)
                         msg.getExpireEvent().cancel();
                     receiveComplete(msg);
@@ -447,6 +444,12 @@ class FragmentHandler {
                             _log.debug("In " + MAX_DEFRAGMENT_TIME + " dropping " + messageId);
                         evt.schedule(MAX_DEFRAGMENT_TIME);
                     }
+                }
+            }
+            // avoid lock inversion see FHLHMCache below
+            if (complete) {
+                synchronized (_fragmentedMessages) {
+                    _fragmentedMessages.remove(Long.valueOf(messageId));
                 }
             }
         } else {
@@ -497,26 +500,18 @@ class FragmentHandler {
         synchronized (_fragmentedMessages) {
             msg = _fragmentedMessages.get(Long.valueOf(messageId));
             if (msg == null) {
-                if (_fragmentedMessages.size() >= MAX_CONCURRENT_FRAGMENTED) {
-                    if (_log.shouldWarn())
-                        _log.warn("Dropping msg " + messageId + " fragment " + fragmentNum + " at tunnel endpoint, too many incomplete msgs");
-                    offset += size;
-                    return offset;
-                }
                 msg = new FragmentedMessage(_context, messageId);
                 _fragmentedMessages.put(Long.valueOf(messageId), msg);
             }
         }
         
         // synchronized is required, fragments may be arriving in different threads
+        boolean complete;
         synchronized(msg) {
             boolean ok = msg.receive(fragmentNum, preprocessed, offset, size, isLast);
             if (!ok) return -1;
-            
-            if (msg.isComplete()) {
-                synchronized (_fragmentedMessages) {
-                    _fragmentedMessages.remove(Long.valueOf(messageId));
-                }
+            complete = msg.isComplete();
+            if (complete) {
                 if (msg.getExpireEvent() != null)
                     msg.getExpireEvent().cancel();
                 _context.statManager().addRateData("tunnel.fragmentedComplete", msg.getFragmentCount(), msg.getLifetime());
@@ -529,6 +524,12 @@ class FragmentHandler {
                         _log.debug("In " + MAX_DEFRAGMENT_TIME + " dropping " + msg.getMessageId() + "/" + fragmentNum);
                     evt.schedule(MAX_DEFRAGMENT_TIME);
                 }
+            }
+        }
+        // avoid lock inversion see FHLHMCache below
+        if (complete) {
+            synchronized (_fragmentedMessages) {
+                _fragmentedMessages.remove(Long.valueOf(messageId));
             }
         }
         
@@ -568,7 +569,7 @@ class FragmentHandler {
             _receiver.receiveComplete(m, msg.getTargetRouter(), msg.getTargetTunnel());
         } catch (I2NPMessageException ime) {
             if (_log.shouldWarn()) {
-                _log.warn("Error receiving fragmented message (corrupt?): " + msg);
+                _log.warn("Error receiving fragmented message (corrupt?): " + msg, ime);
             }
         }
     }
@@ -641,8 +642,8 @@ class FragmentHandler {
             synchronized (_msg) {
                 if (removed && !_msg.getReleased()) {
                     _failed.incrementAndGet();
-                    if (_log.shouldLog(Log.WARN))
-                        _log.warn("Dropped incomplete fragmented message: " + _msg);
+                    if (_log.shouldInfo())
+                        _log.info("Dropped incomplete fragmented message: " + _msg);
                     _context.statManager().addRateData("tunnel.fragmentedDropped", _msg.getFragmentCount(), _msg.getLifetime());
                     _msg.failed();
                 } else {
@@ -651,5 +652,37 @@ class FragmentHandler {
             }
         }
         
+    }
+
+    /**
+     * Overridden for message cleanup, logging, and stats on removal
+     *
+     * @since 0.9.72
+     */
+    private class FHLHMCache extends LHMCache<Long, FragmentedMessage> {
+
+        public FHLHMCache(int max) {
+            super(max);
+        }
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, FragmentedMessage> eldest) {
+            boolean rv = super.removeEldestEntry(eldest);
+            if (rv) {
+                FragmentedMessage msg = eldest.getValue();
+                // called under _fragmentedMessages lock
+                // do not lock in opposite order above
+                synchronized (msg) {
+                    if (!msg.getReleased()) {
+                        _failed.incrementAndGet();
+                        if (_log.shouldWarn())
+                            _log.warn("Dropped oldest incomplete fragmented message: " + msg);
+                        _context.statManager().addRateData("tunnel.fragmentedDropped", msg.getFragmentCount(), msg.getLifetime());
+                        msg.failed();
+                    }
+                }
+            }
+            return rv;
+        }
     }
 }
