@@ -346,4 +346,12 @@ public class KeysAndCert extends DataStructureImpl {
         __calculatedHash = SHA256Generator.getInstance().calculateHash(identBytes);
         return __calculatedHash;
     }
+
+    /**
+     *  @return 387 min, 391 for most sig types, 395 for P521
+     *  @since 0.9.72 moved from Destination
+     */
+    public int size() {
+        return PublicKey.KEYSIZE_BYTES + SigningPublicKey.KEYSIZE_BYTES + _certificate.size();
+    }
 }

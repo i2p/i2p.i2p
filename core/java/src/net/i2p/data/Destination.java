@@ -158,24 +158,6 @@ public class Destination extends KeysAndCert {
         return cur - offset;
     }
 
-    public int size() {
-        int rv = _publicKey.length() + Math.min(SigningPublicKey.KEYSIZE_BYTES, _signingKey.length());
-        if (_certificate.getCertificateType() == Certificate.CERTIFICATE_TYPE_KEY) {
-            // cert data included in keys
-            rv += 7;
-            if (_paddingBlocks > 1) {
-                rv += 32 * _paddingBlocks;
-            } else {
-                byte[] padding = getPadding();
-                if (padding != null)
-                    rv += padding.length;
-            }
-        } else {
-            rv += _certificate.size();
-        }
-        return rv;
-    }
-
     /**
      *  Cache it.
      *  Useful in I2PTunnelHTTPServer where it is added to the headers
