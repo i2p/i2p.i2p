@@ -4,6 +4,7 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import net.i2p.I2PAppContext;
 import net.i2p.client.streaming.RouterRestartException;
@@ -29,6 +30,7 @@ class ConnectionHandler {
     private final ConnectionManager _manager;
     private final LinkedBlockingQueue<Packet> _synQueue;
     private final SimpleTimer2 _timer;
+    private final AtomicInteger _acceptors = new AtomicInteger();
     private volatile boolean _active;
     private int _acceptTimeout;
     private boolean _restartPending;
@@ -79,7 +81,10 @@ class ConnectionHandler {
         if (wasActive && !active) {
             // stopping, clear any pending sockets
             _synQueue.clear();
-            _synQueue.offer(new PoisonPacket());
+            int cnt = _acceptors.get() + 1;
+            for (int i = 0; i < cnt; i++) {
+                _synQueue.offer(new PoisonPacket());
+            }
         }
     }
 
@@ -167,12 +172,15 @@ class ConnectionHandler {
                     _log.debug("Accept("+ timeoutMs+"): active=" + _active + " queue: " 
                                + _synQueue.size());
                 if (timeoutMs <= 0) {
+                    _acceptors.incrementAndGet();
                     try {
                        syn = _synQueue.take(); // waits forever
                     } catch (InterruptedException ie) {
                        ConnectException ce = new ConnectException("Interrupted accept()");
                        ce.initCause(ie);
                        throw ce;
+                    } finally {
+                       _acceptors.decrementAndGet();
                     }
                 } else {
                     long remaining = expiration - _context.clock().now();
@@ -183,12 +191,15 @@ class ConnectionHandler {
                     // and the thread simply waits until notified.
                     if (remaining < 1)
                         break;
+                    _acceptors.incrementAndGet();
                     try {
                         syn = _synQueue.poll(remaining, TimeUnit.MILLISECONDS); // waits the specified time max
                     } catch (InterruptedException ie) {
                        ConnectException ce = new ConnectException("Interrupted accept()");
                        ce.initCause(ie);
                        throw ce;
+                    } finally {
+                       _acceptors.decrementAndGet();
                     }
                     break;
                 }
