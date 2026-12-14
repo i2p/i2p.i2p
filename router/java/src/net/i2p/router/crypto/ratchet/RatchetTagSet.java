@@ -52,7 +52,7 @@ class RatchetTagSet implements TagSetHandle {
     private final SparseArray<byte[]> _sessionKeys;
     private final HKDF hkdf;
     private final long _created;
-    private final long _timeout;
+    private long _timeout;
     private long _date;
     private final int _id;
     private final int _keyid;
@@ -66,6 +66,8 @@ class RatchetTagSet implements TagSetHandle {
     private final byte[] _symmkey_constant;
     private int _lastTag = -1;
     private int _lastKey = -1;
+    // only valid for inbound, for now
+    private int _consumed;
     private KeyPair _nextKeys;
     private NextSessionKey _nextKey;
     private boolean _nextKeyAcked;
@@ -175,7 +177,7 @@ class RatchetTagSet implements TagSetHandle {
             _sessionKeys = null;
         }
         // prevent adjusted expiration and search for matching OB ts
-        if (tagsetid > 0 && tagsetid <= 65535)
+        if (tagsetid > 0 && tagsetid <= 65535 && !isInbound)
             _acked = true;
     }
 
@@ -208,9 +210,21 @@ class RatchetTagSet implements TagSetHandle {
         _acked = true;
     }
 
-    public void clear() {
-        if (_sessionTags != null)
+    /**
+     *  As of 0.9.72, calls the listener to expire all tags
+     */
+    public synchronized void clear() {
+        if (_sessionTags != null) {
+            if (_lsnr != null) {
+                int sz = size();
+                for (int i = 0; i < sz; i++) {
+                    RatchetSessionTag tag = _sessionTags.valueAt(i);
+                    if (tag != null)
+                        _lsnr.expireTag(tag, this);
+                }
+            }
             _sessionTags.clear();
+        }
         if (_sessionKeys != null)
             _sessionKeys.clear();
     }
@@ -277,8 +291,16 @@ class RatchetTagSet implements TagSetHandle {
      *  Expiration is getDate() + getTimeout().
      *  @since 0.9.46
      */
-    public long getTimeout() {
+    public synchronized long getTimeout() {
         return _timeout;
+    }
+
+    /**
+     *  Update timeout to a shorter expiration
+     *  @since 0.9.72
+     */
+    public synchronized void setTimeout(long timeout) {
+        _timeout = timeout;
     }
 
     /**
@@ -299,6 +321,15 @@ class RatchetTagSet implements TagSetHandle {
      */
     public synchronized int size() {
         return _sessionTags != null ? _sessionTags.size() : 0;
+    }
+
+    /**
+     *  tags consumed (not skipped)
+     *  @return 0 - 65536
+     *  @since 0.9.72
+     */
+    public synchronized int consumed() {
+        return _consumed;
     }
 
     /**
@@ -387,6 +418,7 @@ class RatchetTagSet implements TagSetHandle {
         // NSR
         if (_state != null) {
             addTags(tagnum);
+            _consumed++;
             return new SessionKeyAndNonce(_state);
         }
 
@@ -398,6 +430,7 @@ class RatchetTagSet implements TagSetHandle {
             byte[] rv = _sessionKeys.valueAt(kidx);
             _sessionKeys.removeAt(kidx);
             addTags(tagnum);
+            _consumed++;
             return new SessionKeyAndNonce(rv, _id, tagnum, _remoteKey);
         } else if (tagnum > _lastKey) {
             // if there's any gaps, catch up and store
@@ -407,6 +440,8 @@ class RatchetTagSet implements TagSetHandle {
             }
             SessionKeyAndNonce rv = consumeNextKey();
             addTags(tagnum);
+            if (rv != null)
+                _consumed++;
             return rv;
         } else {
             // dup or some other error

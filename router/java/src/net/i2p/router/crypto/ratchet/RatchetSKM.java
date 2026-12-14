@@ -329,8 +329,8 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                     _pendingOutboundSessions.remove(target);
                     if (!pending.isEmpty()) {
                         for (OutboundSession sess : pending) {
+                            sess.clear();
                             //sess.getHandshakeState().destroy();
-                            // TODO remove its inbound tags?
                         }
                     }
                 } else {
@@ -572,8 +572,7 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
      * @return a SessionKeyAndNonce or null
      */
     public SessionKeyAndNonce consumeTag(RatchetSessionTag tag) {
-        RatchetTagSet tagSet;
-        tagSet = _inboundTagSets.remove(tag);
+        RatchetTagSet tagSet = _inboundTagSets.remove(tag);
         if (tagSet == null) {
             //if (_log.shouldDebug())
             //    _log.debug("IB tag not found: " + tag.toBase64());
@@ -600,8 +599,8 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                         else
                             sess.tagConsumed(tagSet);
                     } else {
-                        if (_log.shouldDebug())
-                            _log.debug("Tag consumed but session is gone");
+                        if (_log.shouldWarn())
+                            _log.warn("Tag consumed but session is gone on " + tagSet);
                     }
                 } // else null for SingleTagSets
             }
@@ -649,14 +648,19 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
         }
     }
 
+/* unused
     private void removeSession(PublicKey target) {
         if (target == null) return;
         OutboundSession session = _outboundSessions.remove(target);
-        if ( (session != null) && (_log.shouldWarn()) )
-            _log.warn("Removing session tags with " + session.availableTags() + " available for "
+        if (session != null) {
+            session.clear();
+            if (_log.shouldWarn())
+                _log.warn("Removing session tags with " + session.availableTags() + " available for "
                        + (session.getLastExpirationDate()-_context.clock().now())
                        + "ms more", new Exception("Removed by"));
+        }
     }
+*/
 
     /**
      * Aggressively expire inbound tag sets and outbound sessions
@@ -948,7 +952,7 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
         private long _lastUsed;
         private long _lastReceived;
         /**
-         *  Before the first ack, all tagsets go here. These are never expired, we rely
+         *  Before the first ack, all OUTBOUND tagsets go here. These are never expired, we rely
          *  on the callers to call failTags() or ackTags() to remove them from this list.
          *  Actually we now do a failsafe expire.
          *  Unsynchronized, sync to use.
@@ -960,6 +964,22 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
          *  Synch on _unackedTagSets to access this.
          */
         private RatchetTagSet _tagSet;
+        /**
+         *  There is only one active inbound NSR tagset.
+         *  Synch on _unackedTagSets to access this.
+         */
+        private RatchetTagSet _currentIBNSRTagSet;
+        /**
+         *  There is only one active inbound ES tagset.
+         *  Synch on _unackedTagSets to access this.
+         */
+        private RatchetTagSet _currentIBESTagSet;
+        /**
+         *  Created on receipt of next key.
+         *  Moved to _currentIBESTagSet on first use.
+         *  Synch on _unackedTagSets to access this.
+         */
+        private RatchetTagSet _nextIBESTagSet;
         private final ConcurrentHashMap<Integer, ReplyCallback> _callbacks;
         private final LinkedBlockingQueue<Integer> _acksToSend;
         private SimpleTimer2.TimedEvent _ackTimer;
@@ -974,9 +994,7 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
 
         // next key
         private int _myOBKeyID = -1;
-        private int _currentOBTagSetID;
         private int _myIBKeyID = -1;
-        private int _currentIBTagSetID;
         private int _myIBKeySendCount;
         private KeyPair _myIBKeys;
         private KeyPair _myOBKeys;
@@ -1039,6 +1057,7 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                                                          rk, tk,
                                                          _established,
                                                          MIN_RCV_WINDOW_NSR, MAX_RCV_WINDOW_NSR);
+                _currentIBNSRTagSet = tagset;
                 // store the state so we can find the right session when we receive the NSR
                 _state = state;
                 if (_log.shouldDebug())
@@ -1050,6 +1069,8 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
          * Inbound or outbound. Checks state.getRole() to determine.
          * For outbound (NSR rcvd by Alice), sets session to transition to ES mode outbound.
          * For inbound (NSR sent by Bob), sets up inbound ES tagset.
+         *
+         * As Alice, this is only called once, on the first NSR received.
          *
          * @param state current state
          * @param callback only for inbound (NSR sent by Bob), may be null
@@ -1077,6 +1098,7 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                 }
                 synchronized (_unackedTagSets) {
                     _unackedTagSets.add(tagset_ba);
+                    _currentIBESTagSet = tagset_ab;
                     _NSRcallback = callback;
                 }
             } else {
@@ -1094,6 +1116,9 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                 }
                 synchronized (_unackedTagSets) {
                     _tagSet = tagset_ab;
+                    _currentIBESTagSet = tagset_ba;
+                    _currentIBNSRTagSet.clear();
+                    _currentIBNSRTagSet = null;
                     _unackedTagSets.clear();
                     // Bob received the NS, call the callback
                     if (_NScallback != null) {
@@ -1102,10 +1127,26 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                     }
                 }
                 // We can't destroy the original state, as more NSRs may come in
+                // on different pending sessions
                 //_state.destroy();
             }
-            // kills the keys for future NSRs
+            // ditto
             //state.destroy();
+        }
+
+        /**
+         * clear all inbound tagsets
+         * @since 0.9.72
+         */
+        void clear() {
+            synchronized (_unackedTagSets) {
+                if (_currentIBNSRTagSet != null)
+                    _currentIBNSRTagSet.clear();
+                if (_currentIBESTagSet != null)
+                    _currentIBESTagSet.clear();
+                if (_nextIBESTagSet != null)
+                    _nextIBESTagSet.clear();
+            }
         }
 
         /**
@@ -1217,7 +1258,6 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                     RatchetTagSet ts = new RatchetTagSet(_hkdf, oldts.getNextRootKey(), ssk,
                                                          _context.clock().now(), newtsID, _myOBKeyID);
                     _tagSet = ts;
-                    _currentOBTagSetID = newtsID;
                     if (_log.shouldWarn())
                         _log.warn("Got nextkey " + key +
                                   "from " + (_destination != null ? _destination.toBase32() : "???") +
@@ -1274,7 +1314,25 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                             _log.warn("Got nextkey for IB but we don't have next root key " + key);
                         return;
                     }
-                    // TODO find old IB TS, check usage
+                    if (_currentIBESTagSet == null) {
+                        // first IB ES tagset never used?
+                        if (_log.shouldWarn())
+                            _log.warn("Got nextkey for IB but we don't have IB tagset? key " + key);
+                        return;
+                    }
+                    if (_nextIBESTagSet != null) {
+                        // prevent multiple pending keys
+                        if (_log.shouldWarn())
+                            _log.warn("Got nextkey for IB while another next key pending " + key);
+                        return;
+                    }
+                    int consumed = _currentIBESTagSet.consumed();
+                    if (consumed < 128) {
+                        // prevent ratcheting too quickly
+                        if (_log.shouldWarn())
+                            _log.warn("Got nextkey for IB while only " + consumed + " tags consumed in current tagset " + key);
+                        return;
+                    }
 
                     int oldtsID;
                     if (_myIBKeyID == -1 && hisLastOBKeyID == -1)
@@ -1312,7 +1370,6 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                         return;
                     }
                     int newtsID = oldtsID + 1;
-                    _currentIBTagSetID = newtsID;
                     _myIBKeySendCount = 0;
                     // create new IB TS
                     byte[] sk = new byte[32];
@@ -1323,6 +1380,7 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                                                          _context.clock().now(), newtsID, _myIBKeyID,
                                                          MAX_RCV_WINDOW_ES, MAX_RCV_WINDOW_ES);
                     _nextIBRootKey = ts.getNextRootKey();
+                    _nextIBESTagSet = ts;
                     if (_log.shouldWarn())
                         _log.warn("Got nextkey " + key +
                                   "from " + (_destination != null ? _destination.toBase32() : "???") +
@@ -1367,9 +1425,32 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
         void firstTagConsumed(RatchetTagSet set) {
             tagConsumed(set);
             SessionKey sk = set.getAssociatedKey();
+            if (_log.shouldWarn())
+                _log.warn("First tag consumed on " + set + "\ncurrent: " + _currentIBESTagSet + "\nnext: " + _nextIBESTagSet);
             synchronized (_unackedTagSets) {
-                // save next root key
-                _nextIBRootKey = set.getNextRootKey();
+                if (_currentIBESTagSet == null) {
+                    // save next root key
+                    _nextIBRootKey = set.getNextRootKey();
+                    _currentIBESTagSet = set;
+                } else if (set.equals(_currentIBESTagSet)) {
+                    _nextIBRootKey = set.getNextRootKey();
+                } else if (set.equals(_nextIBESTagSet)) {
+                    _nextIBRootKey = set.getNextRootKey();
+                    // move next set to current
+                    // and shorten timeout on old session
+                    // (rather than just clear() it, since msgs may come in out-of-order)
+                    if (_currentIBESTagSet != null) {
+                        _currentIBESTagSet.setTimeout(30*1000);
+                    }
+                    _currentIBESTagSet = set;
+                    _nextIBESTagSet = null;
+                } else {
+                    if (_log.shouldWarn())
+                        _log.warn("First tag consumed on " + set + " not current or next?");
+                }
+                // following for first IB ES tagset only
+                if (set.getID() != 0)
+                    return;
                 for (RatchetTagSet obSet : _unackedTagSets) {
                     if (obSet.getAssociatedKey().equals(sk)) {
                         if (_log.shouldDebug())
