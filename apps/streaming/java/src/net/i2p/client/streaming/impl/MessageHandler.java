@@ -49,9 +49,17 @@ class MessageHandler implements I2PSessionMuxedListener {
      * size # of bytes.
      * @param session session to notify
      * @param msgId message number available
-     * @param size size of the message
+     * @param size compressed size of the message
      */
     public void messageAvailable(I2PSession session, int msgId, long size, int proto, int fromPort, int toPort) {
+        // if compressed size is too big, the uncompressed message most likely will be also
+        if (size > Packet.MAX_PACKET_SIZE) {
+            session.discardMessage(msgId);
+            _context.statManager().addRateData("stream.packetReceiveFailure", 1);
+            if (_log.shouldWarn())
+                _log.warn("Received packet too large, compressed size: " + size);
+            return;
+        }
         byte data[];
         try {
             data = session.receiveMessage(msgId);
@@ -65,6 +73,13 @@ class MessageHandler implements I2PSessionMuxedListener {
             if (_log.shouldLog(Log.WARN))
                 _log.warn("Received null data on " + session + " proto: " + proto +
                           " fromPort: " + fromPort + " toPort: " + toPort);
+            return;
+        }
+        // check uncompressed size.
+        if (data.length > Packet.MAX_PACKET_SIZE) {
+            _context.statManager().addRateData("stream.packetReceiveFailure", 1);
+            if (_log.shouldWarn())
+                _log.warn("Received packet too large, uncompressed size: " + data.length);
             return;
         }
         if (_log.shouldLog(Log.DEBUG))

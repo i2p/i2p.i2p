@@ -26,7 +26,7 @@ import net.i2p.util.SimpleTimer;
 class ConnectionPacketHandler {
     private final I2PAppContext _context;
     private final Log _log;
-    private final ByteCache _cache = ByteCache.getInstance(32, 4*1024);
+    private final ByteCache _cache = ByteCache.getInstance(32, Packet.MAX_PACKET_SIZE);
 
     public static final int MAX_SLOW_START_WINDOW = 64;
     

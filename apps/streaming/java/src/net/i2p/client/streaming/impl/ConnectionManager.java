@@ -55,7 +55,7 @@ class ConnectionManager {
     /** since 0.9, each manager instantiates its own timer */
     private final SimpleTimer2 _timer;
     private final Map<Long, Object> _recentlyClosed;
-    private final ByteCache _cache = ByteCache.getInstance(32, 4*1024);
+    private final ByteCache _cache = ByteCache.getInstance(32, Packet.MAX_PACKET_SIZE);
     private static final Object DUMMY = new Object();
 
     /** cache of the property to detect changes */

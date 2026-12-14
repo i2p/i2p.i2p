@@ -176,7 +176,18 @@ class Packet {
      */
     public static final int FLAG_SIGNATURE_OFFLINE = (1 << 11);
 
-    public static final int DEFAULT_MAX_SIZE = 32*1024;
+    /** 
+     * This is the size of all our ByteCache buffers used for verifying sigs, etc.
+     * It allows for a 1812 byte payload, a 387+ byte FROM Destination,
+     * a signature, and plenty left over. 4K buffers are also used in i2ptunnel,
+     * so we share the same pool.
+     * @since 0.9.72
+     */
+    public static final int MAX_PACKET_SIZE = 4*1024;
+    public static final int MIN_HEADER_SIZE = 22;
+    public static final int MAX_PAYLOAD_SIZE = MAX_PACKET_SIZE - MIN_HEADER_SIZE;
+    /** 1812 */
+    public static final int DEFAULT_MAX_PAYLOAD_SIZE = ConnectionOptions.DEFAULT_MAX_MESSAGE_SIZE_RATCHET;
     protected static final int MAX_DELAY_REQUEST = 65535;
     public static final int MIN_DELAY_CHOKE = 60001;
     public static final int SEND_DELAY_CHOKE = 61000;
@@ -289,8 +300,6 @@ class Packet {
      *  See above
      */
     public void setResendDelay(int numSeconds) { _resendDelay = numSeconds; }
-    
-    public static final int MAX_PAYLOAD_SIZE = 32*1024;
     
     /** get the actual payload of the message.  may be null
      * @return the payload of the message, null if none.
@@ -513,7 +522,7 @@ class Packet {
             cur += _optionFrom.writeBytes(buffer, cur);
         }
         if (isFlagSet(FLAG_MAX_PACKET_SIZE_INCLUDED)) {
-            DataHelper.toLong(buffer, cur, 2, _optionMaxSize > 0 ? _optionMaxSize : DEFAULT_MAX_SIZE);
+            DataHelper.toLong(buffer, cur, 2, _optionMaxSize > 0 ? _optionMaxSize : DEFAULT_MAX_PAYLOAD_SIZE);
             cur += 2;
         }
         if (isFlagSet(FLAG_SIGNATURE_OFFLINE)) {
@@ -575,7 +584,7 @@ class Packet {
         //size++; // resendDelay
         //size += 2; // flags
         //size += 2; // option size
-        int size = 22;
+        int size = MIN_HEADER_SIZE;
 
         if (_nacks != null) {
             // if max win is ever > 255, limit to 255

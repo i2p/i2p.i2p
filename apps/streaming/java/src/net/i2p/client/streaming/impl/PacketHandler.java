@@ -21,7 +21,7 @@ class PacketHandler {
     private final ConnectionManager _manager;
     private final I2PAppContext _context;
     private final Log _log;
-    private final ByteCache _cache = ByteCache.getInstance(32, 4*1024);
+    private final ByteCache _cache = ByteCache.getInstance(32, Packet.MAX_PACKET_SIZE);
     //private int _lastDelay;
     //private int _dropped;
     
