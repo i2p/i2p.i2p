@@ -90,7 +90,7 @@ class CapacityCalculator {
             long firstHeard = profile.getFirstHeardAbout();
             long ago = now - firstHeard;
             if (ago < 2*60*60*1000)
-                capacity -= PENALTY_NEW * (2*60*60*1000 - ago) / 2*60*60*1000;
+                capacity -= PENALTY_NEW * (2*60*60*1000 - ago) / (2*60*60*1000);
         }
         // boost connected peers
         if (profile.isEstablished())
