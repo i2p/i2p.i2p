@@ -295,22 +295,11 @@ public class I2PTunnelConnectClient extends I2PTunnelHTTPClientBase implements R
                 return;
             }
             
-            // no destination, going to outproxy plugin
-            if (usingInternalOutproxy) {
-                Socket outSocket = outproxy.connect(host, remotePort);
-                OnTimeout onTimeout = new OnTimeout(s, s.getOutputStream(), targetRequest, usingWWWProxy, currentProxy, requestId);
-                byte[] response = SUCCESS_RESPONSE.getBytes("UTF-8");
-                Thread t = new I2PTunnelOutproxyRunner(s, outSocket, sockLock, null, response, onTimeout);
-                // we are called from an unlimited thread pool, so run inline
-                t.run();
-                return;
-            }
-
-            if (destination == null) {
+            if (destination == null && !usingInternalOutproxy) {
                 writeErrorMessage(ERR_BAD_PROTOCOL, out);
                 return;
             }
-            
+
             // Authorization
             AuthResult result = authorize(s, requestId, method, authorization);
             if (result != AuthResult.AUTH_GOOD) {
@@ -321,6 +310,17 @@ public class I2PTunnelConnectClient extends I2PTunnelHTTPClientBase implements R
                         _log.warn(getPrefix(requestId) + "Auth required, sending 407");
                 }
                 out.write(DataHelper.getASCII(getAuthError(result == AuthResult.AUTH_STALE)));
+                return;
+            }
+
+            // no destination, going to outproxy plugin
+            if (usingInternalOutproxy) {
+                Socket outSocket = outproxy.connect(host, remotePort);
+                OnTimeout onTimeout = new OnTimeout(s, s.getOutputStream(), targetRequest, usingWWWProxy, currentProxy, requestId);
+                byte[] response = SUCCESS_RESPONSE.getBytes("UTF-8");
+                Thread t = new I2PTunnelOutproxyRunner(s, outSocket, sockLock, null, response, onTimeout);
+                // we are called from an unlimited thread pool, so run inline
+                t.run();
                 return;
             }
 
