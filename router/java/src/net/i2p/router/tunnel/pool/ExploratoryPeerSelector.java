@@ -82,7 +82,7 @@ class ExploratoryPeerSelector extends TunnelPeerSelector {
         // which will be the closest hop, so select the closest one here if necessary.
 
         Hash closestHop = null;
-        if (v6Only || hiddenInbound || lowOutbound) {
+        if (checkClosestHop || hiddenInbound || lowOutbound) {
             Set<Hash> closestExclude;
             if (checkClosestHop) {
                 closestExclude = getClosestHopExclude(isInbound, exclude);
