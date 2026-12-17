@@ -1729,12 +1729,19 @@ class PeerCoordinator implements PeerListener, BandwidthListener
           return;
       byte[] myHash = myDest.calculateHash().getData();
       List<Peer> pList = peerList();
+      int i = 0;
+      int max = getMaxConnections();
       for (PeerID id : peers) {
            if (peerIDInList(id, pList) != null)
                continue;
            if (DataHelper.eq(myHash, id.getDestHash()))
                continue;
-           pexPeers.add(id);
+           if (pexPeers.size() > 2 * max)
+               break;
+           if (pexPeers.add(id)) {
+               if (i++ > max)
+                   break;
+           }
       }
       // TrackerClient will poll for pexPeers and do the add in its thread,
       // rather than running another thread here.
