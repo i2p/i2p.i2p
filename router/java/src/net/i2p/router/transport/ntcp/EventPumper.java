@@ -655,9 +655,9 @@ class EventPumper implements Runnable {
             while (true) {
                 buf = acquireBuf();
                 int read = 0;
-                int readThisTime;
+                int readThisTime = 0;
                 int readCount = 0;
-                while ((readThisTime = chan.read(buf)) > 0)  {
+                while (buf.hasRemaining() && (readThisTime = chan.read(buf)) > 0)  {
                     read += readThisTime;
                     readCount++;
                 }
