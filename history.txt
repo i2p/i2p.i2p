@@ -1,3 +1,32 @@
+2026-12-20 zzz
+ * Console:
+   - Fix authentication broken by upgrade to Jetty 12.0.42
+   - Store SHA-256 auth hashes in addition to MD5
+ * Naming: Validate params before writing entry in SFNS (GH #335)
+ * Profiles: Fix penalty for recent send failure (GH #334)
+ * Streaming: Cleanup connection resources in disconnectAllHard() (GH #337)
+
+2026-12-19 zzz
+ * i2ptunnel: Fix untagged inbound DCC messages (GH #189)
+ * NTCP: Avoid redundant read on empty buffer (GH #333)
+ * SSU: Correctly classify firewalled PQ ipv6 address for MTU calculation (GH #230)
+
+2026-12-17 zzz
+ * i2psnark: Limit max pex peers received
+ * Tunnels: Fix closest-hop check for expl. tunnels when NTCP or SSU is disabled (GH #331)
+
+2026-12-15 zzz
+ * Profiles: Fix penalty calculation for newer profiles (GH #329)
+
+2026-12-14 zzz
+ * Ratchet: Enforce only one pending inbound next key
+ * Streaming:
+   - Ensure all acceptors are notified on session close (GH #207)
+   - Streaming: Enforce 4KB max packet size and reduce memory usage
+
+2026-12-13 idk
+ * Eepsite: Cache X-I2P-Location per listener (GH #310)
+
 2026-12-13 zzz
  * Data: Fix Destination.size() for P521 sig types
  * Tunnels: Reduce and limit memory usage in FragmentHandler
