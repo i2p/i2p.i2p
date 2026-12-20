@@ -174,6 +174,11 @@ public class SingleFileNamingService extends NamingService {
      */
     @Override
     public boolean put(String hostname, Destination d, Properties options) {
+        if (hostname == null || hostname.length() == 0 || d == null)
+            return false;
+        String encoded = d.toBase64();
+        if (encoded == null || encoded.length() == 0)
+            return false;
         // try easy way first, most adds are not replaces
         if (putIfAbsent(hostname, d, options))
             return true;
@@ -200,7 +205,7 @@ public class SingleFileNamingService extends NamingService {
             }
             out.write(hostname);
             out.write('=');
-            out.write(d.toBase64());
+            out.write(encoded);
             // subscription options
             if (options != null)
                 writeOptions(options, out);
@@ -230,6 +235,11 @@ public class SingleFileNamingService extends NamingService {
      */
     @Override
     public boolean putIfAbsent(String hostname, Destination d, Properties options) {
+        if (hostname == null || hostname.length() == 0 || d == null)
+            return false;
+        String encoded = d.toBase64();
+        if (encoded == null || encoded.length() == 0)
+            return false;
         BufferedWriter out = null;
         if (!getWriteLock())
             return false;
@@ -251,7 +261,7 @@ public class SingleFileNamingService extends NamingService {
             // FIXME fails if previous last line didn't have a trailing \n
             out.write(hostname);
             out.write('=');
-            out.write(d.toBase64());
+            out.write(encoded);
             // subscription options
             if (options != null)
                 writeOptions(options, out);
