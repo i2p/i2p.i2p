@@ -794,6 +794,7 @@ class ConnectionManager {
             Connection con = iter.next();
             con.disconnect(false, false);
             iter.remove();
+            con.disconnectComplete();
         }
         synchronized(_recentlyClosed) {
             _recentlyClosed.clear();
