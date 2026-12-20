@@ -69,10 +69,10 @@ public class ConsolePasswordManager extends RouterPasswordManager {
             return false;
         return DataHelper.eqCT(md5Hex(subrealm, user, pw), hex);
     }
-    
+
     /**
      *  Get all MD5 usernames and passwords. Compatible with Jetty.
-     *  Any "null" user is NOT included..
+     *  Any "null" user is NOT included.
      *
      *  @param realm e.g. i2cp, routerconsole, etc.
      *  @return Map of usernames to passwords (hex with leading zeros, 32 characters)
@@ -145,10 +145,12 @@ public class ConsolePasswordManager extends RouterPasswordManager {
         return _context.router().saveConfig(toAdd, toDel);
     }
 ****/
-    
+
     /**
      *  Straight MD5, no salt
      *  Compatible with Jetty and RFC 2617.
+     *
+     *  Any other passwords for this user, realm, and subrealm will be deleted.
      *
      *  @param realm The full realm, e.g. routerconsole.auth.i2prouter, etc.
      *  @param subrealm to be used in creating the checksum
@@ -169,9 +171,97 @@ public class ConsolePasswordManager extends RouterPasswordManager {
         toDel.add(pfx + PROP_B64);
         toDel.add(pfx + PROP_CRYPT);
         toDel.add(pfx + PROP_SHASH);
+        toDel.add(pfx + PROP_SHA256);
         return _context.router().saveConfig(toAdd, toDel);
     }
-    
+
+    /**
+     *  Get all SHA256 usernames and passwords.
+     *  Compatible with Jetty DigestAuthenticator and RFC 7616.
+     *  Any "null" user is NOT included.
+     *
+     *  @param realm e.g. i2cp, routerconsole, etc.
+     *  @return Map of usernames to passwords (hex with leading zeros, 64 characters)
+     *  @since 0.9.72
+     */
+    public Map<String, String> getSHA256(String realm) {
+        String pfx = realm + '.';
+        Map<String, String> rv = new HashMap<String, String>(4);
+        for (Map.Entry<String, String> e : _context.router().getConfigMap().entrySet()) {
+            String prop = e.getKey();
+            if (prop.startsWith(pfx) && prop.endsWith(PROP_SHA256)) {
+                String user = prop.substring(0, prop.length() - PROP_SHA256.length()).substring(pfx.length());
+                String hex = e.getValue();
+                if (user.length() > 0 && hex.length() == 64)
+                    rv.put(user, hex);
+            }
+        }
+        return rv;
+    }
+
+    /**
+     *  Straight SHA256, no salt.
+     *  Compatible with Jetty 256DigestAuthenticator and RFC 7616.
+     *  Any other passwords for this user, realm, and subrealm will be deleted.
+     *  To support both, use saveMD5SHA256()
+     *
+     *  @param realm The full realm, e.g. routerconsole.auth.i2prouter, etc.
+     *  @param subrealm to be used in creating the checksum
+     *  @param user non-null, non-empty, already trimmed
+     *  @param pw plain text
+     *  @return if pw verified
+     *  @since 0.9.72
+     */
+    public boolean saveSHA256(String realm, String subrealm, String user, String pw) {
+        String pfx = realm;
+        if (user != null && user.length() > 0)
+            pfx += '.' + user;
+        String hex = sha256Hex(subrealm, user, pw);
+        if (hex == null)
+            return false;
+        Map<String, String> toAdd = Collections.singletonMap(pfx + PROP_SHA256, hex);
+        List<String> toDel = new ArrayList<String>(4);
+        toDel.add(pfx + PROP_PW);
+        toDel.add(pfx + PROP_B64);
+        toDel.add(pfx + PROP_CRYPT);
+        toDel.add(pfx + PROP_SHASH);
+        toDel.add(pfx + PROP_MD5);
+        return _context.router().saveConfig(toAdd, toDel);
+    }
+
+    /**
+     *  Both MD5 and SHA256, no salt.
+     *  Compatible with Jetty 256DigestAuthenticator and RFC 7616.
+     *  Any other passwords for this user, realm, and subrealm will be deleted.
+     *
+     *  @param realm The full realm, e.g. routerconsole.auth.i2prouter, etc.
+     *  @param subrealm to be used in creating the checksum
+     *  @param user non-null, non-empty, already trimmed
+     *  @param pw plain text
+     *  @return if pw verified
+     *  @since 0.9.72
+     */
+    public boolean saveMD5SHA256(String realm, String subrealm, String user, String pw) {
+        String pfx = realm;
+        if (user != null && user.length() > 0)
+            pfx += '.' + user;
+        Map<String, String> toAdd = new HashMap<String, String>(2);
+        String hex = sha256Hex(subrealm, user, pw);
+        if (hex == null)
+            return false;
+        toAdd.put(pfx + PROP_SHA256, hex);
+        hex = md5Hex(subrealm, user, pw);
+        if (hex == null)
+            return false;
+        toAdd.put(pfx + PROP_MD5, hex);
+        List<String> toDel = new ArrayList<String>(4);
+        toDel.add(pfx + PROP_PW);
+        toDel.add(pfx + PROP_B64);
+        toDel.add(pfx + PROP_CRYPT);
+        toDel.add(pfx + PROP_SHASH);
+        return _context.router().saveConfig(toAdd, toDel);
+    }
+
 /****
     public static void main(String args[]) {
         RouterContext ctx = (new Router()).getContext();

@@ -111,8 +111,8 @@ public class ConfigUIHandler extends FormHandler {
             return;
         }
         ConsolePasswordManager mgr = new ConsolePasswordManager(_context);
-        // rfc 2617
-        if (mgr.saveMD5(RouterConsoleRunner.PROP_CONSOLE_PW, RouterConsoleRunner.JETTY_REALM, name, pw)) {
+        // rfc 2617 AND rfc 7617
+        if (mgr.saveMD5SHA256(RouterConsoleRunner.PROP_CONSOLE_PW, RouterConsoleRunner.JETTY_REALM, name, pw)) {
             if (!_context.getBooleanProperty(RouterConsoleRunner.PROP_PW_ENABLE))
                 _context.router().saveConfig(RouterConsoleRunner.PROP_PW_ENABLE, "true");
             addFormNotice(_t("Added user {0}", name));

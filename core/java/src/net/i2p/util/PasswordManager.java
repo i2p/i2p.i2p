@@ -45,6 +45,17 @@ public class PasswordManager {
     /** stored as the b64 of the 16 byte salt + the 32 byte hash of the UTF-8 bytes */
     protected static final String PROP_SHASH = ".shash";
 
+    /**
+     *  Stored as the hex of the SHA-256 hash of the UTF-8 bytes.
+     *  Compatible with our modified Jetty DigestAuthenticator. See router console.
+     *  I2PTunnelHTTPClientBase has supported SHA-256 since 0.9.56,
+     *  stored in its own config files;
+     *  this is for Jetty stored in router.config, with the same suffix.
+     *
+     *  @since 0.9.72
+     */
+    protected static final String PROP_SHA256 = ".sha256";
+
     public PasswordManager(I2PAppContext ctx) {
         _context = ctx;
     }
