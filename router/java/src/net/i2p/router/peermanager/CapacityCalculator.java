@@ -171,8 +171,8 @@ class CapacityCalculator {
         long lastBad = profile.getLastSendFailed();
         if (lastBad > lastGood) {
             capacity -= PENALTY_LAST_SEND_FAIL;
-            if (lastGood > now - 30*60*1000)
-                capacity += PENALTY_RECENT_SEND_FAIL;
+            if (lastBad > now - 30*60*1000)
+                capacity -= PENALTY_RECENT_SEND_FAIL;
         } else if (lastGood > 0) {
             capacity += BONUS_LAST_SEND_SUCCESS;
             if (lastGood > now - 30*60*1000)
