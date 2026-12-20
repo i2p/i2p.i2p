@@ -6,6 +6,7 @@ import java.io.FileFilter;
 import java.io.IOException;
 import java.io.Serializable;
 import java.io.UnsupportedEncodingException;
+import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.Inet4Address;
 import java.net.InetSocketAddress;
@@ -44,21 +45,24 @@ import net.i2p.util.PortMapper;
 import net.i2p.util.SecureDirectory;
 import net.i2p.util.I2PSSLSocketFactory;
 import net.i2p.util.SystemVersion;
+import net.i2p.util.VersionComparator;
 
 import org.eclipse.jetty.ee8.nested.ServletConstraint;
 import org.eclipse.jetty.ee8.security.ConstraintMapping;
 import org.eclipse.jetty.ee8.security.ConstraintSecurityHandler;
-import org.eclipse.jetty.ee8.security.SecurityHandler;
 import org.eclipse.jetty.ee8.security.authentication.BasicAuthenticator;
-import org.eclipse.jetty.ee8.security.authentication.DigestAuthenticator;
 import org.eclipse.jetty.ee8.security.authentication.LoginAuthenticator;
 import org.eclipse.jetty.ee8.servlet.ServletHandler;
 import org.eclipse.jetty.ee8.servlet.ServletHolder;
 import org.eclipse.jetty.ee8.webapp.WebAppContext;
+import org.eclipse.jetty.security.Authenticator;
 import org.eclipse.jetty.security.Constraint;
+import org.eclipse.jetty.security.DefaultIdentityService;
 import org.eclipse.jetty.security.HashLoginService;
+import org.eclipse.jetty.security.SecurityHandler;
 import org.eclipse.jetty.security.UserIdentity;
 import org.eclipse.jetty.security.UserStore;
+import org.eclipse.jetty.security.authentication.DigestAuthenticator;
 import org.eclipse.jetty.server.AbstractConnector;
 import org.eclipse.jetty.server.ConnectionFactory;
 import org.eclipse.jetty.server.Connector;
@@ -117,8 +121,27 @@ public class RouterConsoleRunner implements RouterApp {
     private static final DigestAuthenticator authenticator = new DigestAuthenticator();
     // only for prometheus plugin
     private static final BasicAuthenticator basicAuthenticator = new BasicAuthenticator();
+    // Jetty switched from MD5 to SHA256 in 12.0.36. They do not support both at once
+    // in 12.0.x, that's in 12.1.x via MultiAuthenticator.
+    // But even with that, not sure they support advertising both in the same header.
+    // They also added DigestAuthenticator.getAlgorithm() in 12.0.36, so we can't use that for a check.
+    private static final boolean HAS_SET_ALGO = VersionComparator.comp(jettyVersion(), "12.0.36") >= 0;
+    // false for now
+    // TODO check if we have any sha256 hashes, set to MD5 if not
+    private static final boolean USE_SHA256_AUTH = false; // HAS_SET_ALGO;
     public static final String PROMETHEUS_REALM = "prometheus";
     static {
+        if (HAS_SET_ALGO && !USE_SHA256_AUTH) {
+            // Not available or required until Jetty 12.0.36
+            try {
+                //da.setAlgorithm("MD5");
+                Method setAlgo = DigestAuthenticator.class.getMethod("setAlgorithm", String.class);
+                setAlgo.invoke(authenticator, "MD5");
+            } catch (Exception e) {
+                System.out.println("Failed to enable Jetty " + jettyVersion() + " MD5 digest authentication");
+                e.printStackTrace();
+            }
+        }
         // default changed from 0 (forever) in Jetty 6 to 60*1000 ms in Jetty 7
         authenticator.setMaxNonceAge(7*24*60*60*1000L);
     }
@@ -508,7 +531,6 @@ public class RouterConsoleRunner implements RouterApp {
         chCollWrapper.setHandler(chColl);
         _server.setHandler(hColl);
         hColl.addHandler(chCollWrapper);
-        hColl.addHandler(new DefaultHandler());
 
         String log = _context.getProperty("routerconsole.log");
         if (log != null) {
@@ -738,9 +760,12 @@ public class RouterConsoleRunner implements RouterApp {
                 System.err.println("Warning: JettyJasperInitializer not found");
             }
             WebAppContext wac = rootWebApp.getWebAppContext();
-            initialize(_context, wac);
+            // have to do it this way to make digest auth work
+            // because LWAH does URI rewrites causing failures as of 12.0.42
+            SecurityHandler sec = initializeWebApp(_context, wac);
             WebAppStarter.setWebAppConfiguration(wac, false);
-            chColl.addHandler(rootWebApp);
+            sec.setHandler(rootWebApp);
+            chColl.addHandler(sec);
 
         } catch (Exception ioe) {
             ioe.printStackTrace();
@@ -766,6 +791,7 @@ public class RouterConsoleRunner implements RouterApp {
             }
         }
         chCollWrapper.setListenHosts(listenHosts);
+        hColl.addHandler(new DefaultHandler());
 
         // https://bugs.eclipse.org/bugs/show_bug.cgi?id=364936
         // WARN:oejw.WebAppContext:Failed startup of context o.e.j.w.WebAppContext{/,jar:file:/.../webapps/routerconsole.war!/},/.../webapps/routerconsole.war
@@ -973,6 +999,9 @@ public class RouterConsoleRunner implements RouterApp {
     /**
      *  Set up basic security constraints for the webapp.
      *  Add all users and passwords.
+     *  NOT for root webapp. Uses the ee8 ConstraintSecurityHandler.
+     *
+     *  As of 0.9.72, only used for prometheus basic auth. See initializeWebApp() below.
      */
     static void initialize(RouterContext ctx, WebAppContext context) {
         ConstraintSecurityHandler sec = new ConstraintSecurityHandler();
@@ -980,15 +1009,21 @@ public class RouterConsoleRunner implements RouterApp {
         ConsolePasswordManager mgr = new ConsolePasswordManager(ctx);
         boolean enable = ctx.getBooleanProperty(PROP_PW_ENABLE);
         if (enable) {
-            Map<String, String> userpw = mgr.getMD5(PROP_CONSOLE_PW);
+            // Only passwords stored as of 0.9.72 will have sha256, as set in ConfigUIHandler
+            // Jetty switched from md5 to sha256 in 12.0.36
+            Map<String, String> userpw;
+            if (USE_SHA256_AUTH)
+                userpw = mgr.getSHA256(PROP_CONSOLE_PW);
+            else
+                userpw = mgr.getMD5(PROP_CONSOLE_PW);
             if (userpw.isEmpty()) {
                 enable = false;
                 ctx.router().saveConfig(PROP_PW_ENABLE, "false");
             } else {
                 // Prometheus server only supports basic auth
                 // https://github.com/prometheus/common/issues/352
-                // Jetty does not support multiple auth at once
-                // but it's coming for Jetty 12
+                // Jetty does not support multiple auth at once in 12.0.x
+                // but it's in Jetty 12.1.x.
                 // https://github.com/jetty/jetty.project/issues/5442
                 boolean isBasic = context.getContextPath().equals("/prometheus");
                 // need separate realms so the browser doesn't get them mixed up
@@ -998,20 +1033,48 @@ public class RouterConsoleRunner implements RouterApp {
                 UserStore userStore = new UserStore();
                 realm.setUserStore(userStore);
                 sec.setLoginService(realm);
-                LoginAuthenticator auth = isBasic ? basicAuthenticator : authenticator;
+                LoginAuthenticator auth;
+                if (isBasic) {
+                    // only for prometheus plugin
+                    auth = new BasicAuthenticator();
+                } else {
+                    org.eclipse.jetty.ee8.security.authentication.DigestAuthenticator da =
+                        new org.eclipse.jetty.ee8.security.authentication.DigestAuthenticator();
+                    if (HAS_SET_ALGO && !USE_SHA256_AUTH) {
+                        // Not available or required until Jetty 12.0.36
+                        try {
+                            //da.setAlgorithm("MD5");
+                            Method setAlgo = DigestAuthenticator.class.getMethod("setAlgorithm", String.class);
+                            setAlgo.invoke(da, "MD5");
+                        } catch (Exception e) {
+                            System.out.println("Failed to enable Jetty " + jettyVersion() + " MD5 digest authentication");
+                            e.printStackTrace();
+                        }
+                    }
+                    da.setMaxNonceAge(7*24*60*60*1000L);
+                    auth = da;
+                }
                 sec.setAuthenticator(auth);
+                // required to prevent NPEs on the non-root webapps
+                sec.setIdentityService(realm.getIdentityService());
                 String[] role = new String[] {JETTY_ROLE};
                 for (Map.Entry<String, String> e : userpw.entrySet()) {
                     String user = e.getKey();
                     String pw = e.getValue();
                     // for basic, the password will be the md5 hash itself
-                    Credential cred = Credential.getCredential(isBasic ? pw : MD5_CREDENTIAL_TYPE + pw);
+                    Credential cred;
+                    if (isBasic)
+                        cred = Credential.getCredential(pw);
+                    //else if (USE_SHA256_AUTH)
+                    //    see below
+                    else
+                        cred = Credential.getCredential(MD5_CREDENTIAL_TYPE + pw);
                     userStore.addUser(user, cred, role);
                     ServletConstraint constraint = new ServletConstraint(user, JETTY_ROLE);
                     constraint.setAuthenticate(true);
                     ConstraintMapping cm = new ConstraintMapping();
                     cm.setConstraint(constraint);
-                    cm.setPathSpec("/");
+                    cm.setPathSpec("/*");
                     constraints.add(cm);
                     // Jetty does auth checking only with ISO-8859-1,
                     // so register a 2nd and 3rd user with different encodings if necessary.
@@ -1022,7 +1085,9 @@ public class RouterConsoleRunner implements RouterApp {
                     // see also RFC 7616/7617 (late 2015) and PasswordManager.md5Hex()
                     byte[] b1 = DataHelper.getUTF8(user);
                     byte[] b2 = DataHelper.getASCII(user);
-                    if (!DataHelper.eq(b1, b2)) {
+                    // this was all fixed in the same version that added setAlgorithm()
+                    // to follow RFC 5987 encoding rules
+                    if (!HAS_SET_ALGO && !DataHelper.eq(b1, b2)) {
                         try {
                             // each char truncated to 8 bytes
                             String user2 = new String(b2, "ISO-8859-1");
@@ -1031,7 +1096,7 @@ public class RouterConsoleRunner implements RouterApp {
                             constraint.setAuthenticate(true);
                             cm = new ConstraintMapping();
                             cm.setConstraint(constraint);
-                            cm.setPathSpec("/");
+                            cm.setPathSpec("/*");
                             constraints.add(cm);
 
                             // each UTF-8 byte as a char
@@ -1042,7 +1107,7 @@ public class RouterConsoleRunner implements RouterApp {
                             constraint.setAuthenticate(true);
                             cm = new ConstraintMapping();
                             cm.setConstraint(constraint);
-                            cm.setPathSpec("/");
+                            cm.setPathSpec("/*");
                             constraints.add(cm);
                         } catch (UnsupportedEncodingException uee) {}
                     }
@@ -1065,19 +1130,84 @@ public class RouterConsoleRunner implements RouterApp {
         ConstraintMapping cm = new ConstraintMapping();
         cm.setMethod("TRACE");
         cm.setConstraint(sc);
-        cm.setPathSpec("/");
+        cm.setPathSpec("/*");
         constraints.add(cm);
 
         cm = new ConstraintMapping();
         cm.setMethod("OPTIONS");
         cm.setConstraint(sc);
-        cm.setPathSpec("/");
+        cm.setPathSpec("/*");
         constraints.add(cm);
 
         ConstraintMapping cmarr[] = constraints.toArray(new ConstraintMapping[constraints.size()]);
         sec.setConstraintMappings(cmarr);
 
         context.setSecurityHandler(sec);
+    }
+
+    /**
+     *  Set up basic security constraints for the root webapp ONLY.
+     *  Add all users and passwords.
+     *  Uses the core Jetty 12 SecurityHandler.
+     *  Caller must set the context as the handler on the returned SecurityHandler.
+     *
+     *  @return the SecurityHandler
+     *  @since 0.9.72
+     */
+    static SecurityHandler initializeWebApp(RouterContext ctx, WebAppContext context) {
+        SecurityHandler.PathMapped sec = new SecurityHandler.PathMapped();
+        List<Constraint> constraints = new ArrayList<Constraint>(4);
+        ConsolePasswordManager mgr = new ConsolePasswordManager(ctx);
+        boolean enable = ctx.getBooleanProperty(PROP_PW_ENABLE);
+        if (enable) {
+            // Only passwords stored as of 0.9.72 will have sha256, as set in ConfigUIHandler
+            // Jetty switched from md5 to sha256 in 12.0.36
+            Map<String, String> userpw;
+            if (USE_SHA256_AUTH)
+                userpw = mgr.getSHA256(PROP_CONSOLE_PW);
+            else
+                userpw = mgr.getMD5(PROP_CONSOLE_PW);
+            if (userpw.isEmpty()) {
+                enable = false;
+                ctx.router().saveConfig(PROP_PW_ENABLE, "false");
+            } else {
+                HashLoginService realm = new CustomHashLoginService(JETTY_REALM, context.getContextPath(),
+                                                                    ctx.logManager().getLog(RouterConsoleRunner.class));
+                UserStore userStore = new UserStore();
+                realm.setUserStore(userStore);
+                sec.setLoginService(realm);
+                sec.setAuthenticator(authenticator);
+                // required to prevent NPEs on the non-root webapps
+                sec.setIdentityService(realm.getIdentityService());
+                String[] role = new String[] {JETTY_ROLE};
+                for (Map.Entry<String, String> e : userpw.entrySet()) {
+                    String user = e.getKey();
+                    String pw = e.getValue();
+                    // for basic, the password will be the md5 hash itself
+                    Credential cred;
+                    //if (USE_SHA256_AUTH)
+                    // added in 2025 but unusable because DigestAuthenticator
+                    // uses credential instanceof MD5.
+                    // The MD5 impl does not include length checks
+                    // and doesn't actually digest anything, the DigestAuthenticator
+                    // just calls toString().
+                    // So it works for for sha256 also.
+                    // ref: https://github.com/jetty/jetty.project/issues/16304
+                    //    cred = Credential.getCredential("MD:SHA-256:" + pw);
+                    //else
+                        cred = Credential.getCredential(MD5_CREDENTIAL_TYPE + pw);
+                    userStore.addUser(user, cred, role);
+                }
+                sec.put("/*", Constraint.ANY_USER);
+            }
+        }
+        if (!enable) {
+            // required to prevent NPEs on the non-root webapps
+            sec.setAuthenticator(new Authenticator.NoOp());
+            sec.setIdentityService(new DefaultIdentityService());
+            sec.put("", Constraint.ALLOWED);
+            sec.put("/*", Constraint.ALLOWED);
+        }
 
         // No, we can't share the ConstraintSecurityHandler across all webapps
         // But we can force all webapps to use a single Timer thread
@@ -1093,6 +1223,7 @@ public class RouterConsoleRunner implements RouterApp {
             }
             context.getServletContext().setAttribute("org.eclipse.jetty.server.session.timer", _jettyTimer);
         }
+        return sec;
     }
 
     /**

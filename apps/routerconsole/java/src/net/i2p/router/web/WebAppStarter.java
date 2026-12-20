@@ -19,6 +19,7 @@ import net.i2p.util.SecureDirectory;
 
 import org.eclipse.jetty.ee.WebAppClassLoading;
 import org.eclipse.jetty.ee8.webapp.WebAppContext;
+import org.eclipse.jetty.security.SecurityHandler;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.ContextHandler;
@@ -186,11 +187,21 @@ public class WebAppStarter {
         wac.setExtractWAR(scanAnnotations);
 
         // this does the passwords...
-        RouterConsoleRunner.initialize(ctx, wac);
-        setWebAppConfiguration(wac, scanAnnotations);
-        server.addHandler(wac);
-        server.mapContexts();
-        return wac;
+        boolean isBasic = wac.getContextPath().equals("/prometheus");
+        if (isBasic) {
+            RouterConsoleRunner.initialize(ctx, wac);
+            setWebAppConfiguration(wac, scanAnnotations);
+            server.addHandler(wac);
+            server.mapContexts();
+            return wac;
+        } else {
+            SecurityHandler sec = RouterConsoleRunner.initializeWebApp(ctx, wac);
+            setWebAppConfiguration(wac, scanAnnotations);
+            sec.setHandler(wac);
+            server.addHandler(sec);
+            server.mapContexts();
+            return wac;
+        }
     }
 
     /**
