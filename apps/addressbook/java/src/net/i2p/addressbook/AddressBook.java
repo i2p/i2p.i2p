@@ -53,8 +53,16 @@ class AddressBook implements Iterable<Map.Entry<String, HostTxtEntry>> {
     private boolean modified;
     private static final boolean DEBUG = false;
 
+    /**
+     *  In b64 chars
+     */
     private static final int MIN_DEST_LENGTH = 516;
-    private static final int MAX_DEST_LENGTH = MIN_DEST_LENGTH + 100;  // longer than any known cert type for now
+
+    /**
+     *  In b64 chars
+     *  longer than any known cert type for now, must be increased for PQ sigs
+     */
+    static final int MAX_DEST_LENGTH = MIN_DEST_LENGTH + 100;
 
     /**
      * 5-67 chars lower/upper case

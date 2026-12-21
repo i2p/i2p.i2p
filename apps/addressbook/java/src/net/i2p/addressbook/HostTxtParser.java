@@ -33,6 +33,17 @@ public class HostTxtParser {
     private static final boolean isWindows = SystemVersion.isWindows();
 
     /**
+     *  In chars not bytes.
+     *  Blockfile serialized limit is 65535 bytes for dest + props so stay well under that
+     */
+    private static final int MAX_PROPS_LENGTH = 4*1024;
+
+    /**
+     *  As defined in the naming spec.
+     */
+    private static final int MAX_HOSTNAME_LENGTH = 67;
+
+    /**
      * Return a Map using the contents of BufferedReader input. input must have
      * a single key, value pair on each line, in the format: key=value. Lines
      * starting with '#' or ';' are considered comments, and ignored. Lines that
@@ -104,7 +115,8 @@ public class HostTxtParser {
                 return null;
             name = splitLine[0].trim().toLowerCase(Locale.US);
             dest = splitLine[1].trim();
-            if (name.length() == 0 || dest.length() == 0)
+            if (name.length() == 0 || dest.length() == 0 ||
+                name.length() > MAX_HOSTNAME_LENGTH || dest.length() > AddressBook.MAX_DEST_LENGTH)
                 return null;
         } else {
             // line starts with #!, rv will contain props only
@@ -112,7 +124,7 @@ public class HostTxtParser {
             dest = null;
         }
         HostTxtEntry he;
-        if (sprops != null) {
+        if (sprops != null && sprops.length() < MAX_PROPS_LENGTH) {
             try {
                 he = new HostTxtEntry(name, dest, sprops);
             } catch (IllegalArgumentException iae) {
