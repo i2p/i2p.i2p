@@ -225,10 +225,12 @@ public class Analysis extends JobImpl implements RouterApp, Runnable {
         changeState(RUNNING);
         _cmgr.register(this);
         _persister.removeOld();
-        InitJob init = new InitJob();
-        long start = _context.clock().now() + 5*1000;
-        init.getTiming().setStartAfter(start);
-        _context.jobQueue().addJob(init);
+        if (_context.getProperty(PROP_BLOCK, DEFAULT_BLOCK)) {
+            InitJob init = new InitJob();
+            long start = _context.clock().now() + 5*1000;
+            init.getTiming().setStartAfter(start);
+            _context.jobQueue().addJob(init);
+        }
         schedule();
     }
 
