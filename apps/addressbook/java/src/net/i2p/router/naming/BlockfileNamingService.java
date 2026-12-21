@@ -150,7 +150,11 @@ public class BlockfileNamingService extends DummyNamingService {
     private static final String DUMMY = "";
     private static final int NEGATIVE_CACHE_SIZE = 32;
     private static final int MAX_VALUE_LENGTH = 4096;
-    private static final int MAX_DESTS_PER_HOST = 8;
+    /**
+     *  Serialized limit is 65535 bytes.
+     *  See limits on individual entries from subscriptions in HostsTxtParser.
+     */
+    private static final int MAX_DESTS_PER_HOST = 6;
 
     /**
      *  Opens the database at hostsdb.blockfile or creates a new
