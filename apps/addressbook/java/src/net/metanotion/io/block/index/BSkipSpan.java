@@ -193,8 +193,8 @@ public class BSkipSpan<K extends Comparable<? super K>, V> extends SkipSpan<K, V
 				if (keys[i] == null || vals[i] == null) {
 					bf.log.error("Dropping null data in entry " + i + " page " + curPage +
 					                    " key=" + this.keys[i] + " val=" + this.vals[i]);
-					nKeys--;
-					i--;
+					// FIXME nKeys already written above,
+					// unclear how IBSkipSpan.getData() will react to missing entries
 					continue;
 				}
 				keyData = this.keySer.getBytes(keys[i]);
@@ -203,8 +203,8 @@ public class BSkipSpan<K extends Comparable<? super K>, V> extends SkipSpan<K, V
 				if (keyData.length > 65535 || valData.length > 65535) {
 					bf.log.error("Dropping huge data in entry " + i + " page " + curPage +
 					                    " keylen=" + keyData.length + " vallen=" + valData.length);
-					nKeys--;
-					i--;
+					// FIXME nKeys already written above,
+					// unclear how IBSkipSpan.getData() will react to missing entries
 					continue;
 				}
 				pageCounter[0] += 4;
