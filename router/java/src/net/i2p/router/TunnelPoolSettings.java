@@ -86,6 +86,7 @@ public class TunnelPoolSettings {
     private static final int MIN_PRIORITY = -25;
     private static final int MAX_PRIORITY = 25;
     private static final int EXPLORATORY_PRIORITY = 30;
+    private static final int MAX_QUANTITY = 16;
 
     private final long _msgIDBloomXor;
 
@@ -308,7 +309,7 @@ public class TunnelPoolSettings {
                     if (!_isExploratory)
                         _allowZeroHop = getBoolean(value, DEFAULT_ALLOW_ZERO_HOP);
                 } else if (name.equalsIgnoreCase(prefix + PROP_BACKUP_QUANTITY))
-                    _backupQuantity = getInt(value, DEFAULT_BACKUP_QUANTITY);
+                    _backupQuantity = Math.min(Math.max(DEFAULT_BACKUP_QUANTITY, getInt(value, DEFAULT_BACKUP_QUANTITY)), MAX_QUANTITY);
                 //else if (name.equalsIgnoreCase(prefix + PROP_DURATION))
                 //    _duration = getInt(value, DEFAULT_DURATION);
                 else if (name.equalsIgnoreCase(prefix + PROP_LENGTH))
@@ -322,7 +323,7 @@ public class TunnelPoolSettings {
                                                              DEFAULT_OB_EXPL_LENGTH_VARIANCE) :
                                                         DEFAULT_LENGTH_VARIANCE);
                 else if (name.equalsIgnoreCase(prefix + PROP_QUANTITY))
-                    _quantity = getInt(value, DEFAULT_QUANTITY);
+                    _quantity = Math.min(Math.max(DEFAULT_QUANTITY, getInt(value, DEFAULT_QUANTITY)), MAX_QUANTITY);
                 // else if (name.equalsIgnoreCase(prefix + PROP_REBUILD_PERIOD))
                 //     _rebuildPeriod = getInt(value, DEFAULT_REBUILD_PERIOD);
                 else if (name.equalsIgnoreCase(prefix + PROP_NICKNAME))
