@@ -87,6 +87,7 @@ public class TunnelPoolSettings {
     private static final int MAX_PRIORITY = 25;
     private static final int EXPLORATORY_PRIORITY = 30;
     private static final int MAX_QUANTITY = 16;
+    private static final int MIN_QUANTITY = 1;
 
     private final long _msgIDBloomXor;
 
@@ -323,7 +324,7 @@ public class TunnelPoolSettings {
                                                              DEFAULT_OB_EXPL_LENGTH_VARIANCE) :
                                                         DEFAULT_LENGTH_VARIANCE);
                 else if (name.equalsIgnoreCase(prefix + PROP_QUANTITY))
-                    _quantity = Math.min(Math.max(DEFAULT_QUANTITY, getInt(value, DEFAULT_QUANTITY)), MAX_QUANTITY);
+                    _quantity = Math.min(Math.max(MIN_QUANTITY, getInt(value, DEFAULT_QUANTITY)), MAX_QUANTITY);
                 // else if (name.equalsIgnoreCase(prefix + PROP_REBUILD_PERIOD))
                 //     _rebuildPeriod = getInt(value, DEFAULT_REBUILD_PERIOD);
                 else if (name.equalsIgnoreCase(prefix + PROP_NICKNAME))
