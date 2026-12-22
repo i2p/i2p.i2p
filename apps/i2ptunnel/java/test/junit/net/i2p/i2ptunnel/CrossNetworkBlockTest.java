@@ -105,11 +105,16 @@ public class CrossNetworkBlockTest extends TestCase {
                 "::not a uri::", "image", "no-cors", CLEARNET));
     }
 
-    // ---- Referer-only fallback (older browsers that omit Fetch Metadata) ----
+    // ---- missing Fetch Metadata is allowed (avoid breaking plain-HTTP links) ----
 
-    public void testCrossNetworkBlockedWithoutSecFetch() {
-        assertTrue(I2PTunnelHTTPClient.isCrossNetworkResourceRequest(
+    public void testCrossNetworkAllowedWithoutSecFetch() {
+        assertFalse(I2PTunnelHTTPClient.isCrossNetworkResourceRequest(
                 "http://secure.i2p/page", null, null, CLEARNET));
+    }
+
+    public void testSubresourceDestWithoutModeStillBlocked() {
+        assertTrue(I2PTunnelHTTPClient.isCrossNetworkResourceRequest(
+                "http://secure.i2p/page", "image", null, CLEARNET));
     }
 
     public void testSameNetworkAllowedWithoutSecFetch() {

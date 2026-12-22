@@ -27,6 +27,6 @@ _("A page on one network (I2P or the clearnet) tried to load a sub-resource (suc
 _("This request was blocked because it could be used to correlate your I2P and clearnet activity across the proxy boundary (linkability).")
 </p>
 <p>
-_("Top-level navigation is not affected when identified by browser Fetch Metadata headers. To allow these automatic cross-network loads, set {0} to false in the HTTP proxy tunnel's advanced options.", "<code>i2ptunnel.httpclient.blockCrossNetwork</code>")
+_("Top-level navigation is not affected, and requests without browser Fetch Metadata headers are allowed. To allow these automatic cross-network sub-resource loads, set {0} to false in the HTTP proxy tunnel's advanced options.", "<code>i2ptunnel.httpclient.blockCrossNetworkSubresources</code>")
 </p>
 </div>

@@ -394,11 +394,12 @@ public class I2PTunnelHTTPClient extends I2PTunnelHTTPClientBase implements Runn
     /**
      *  Block cross-network (I2P &lt;-&gt; clearnet) sub-resource loads to prevent
      *  favicon/resource-based tracking and cross-network correlation.
-     *  Default true. Top-level navigations are allowed when identified by Fetch Metadata.
+     *  Default true. Only applies when browser Fetch Metadata positively
+     *  identifies a non-navigation request.
      *  @since 0.9.67
      */
-    public static final String PROP_BLOCK_CROSS_NETWORK = "i2ptunnel.httpclient.blockCrossNetwork";
-    private static final boolean DEFAULT_BLOCK_CROSS_NETWORK = true;
+    public static final String PROP_BLOCK_CROSS_NETWORK_SUBRESOURCES = "i2ptunnel.httpclient.blockCrossNetworkSubresources";
+    private static final boolean DEFAULT_BLOCK_CROSS_NETWORK_SUBRESOURCES = true;
     public static final String PROP_USER_AGENT = "i2ptunnel.httpclient.sendUserAgent";
     public static final String PROP_VIA = "i2ptunnel.httpclient.sendVia";
     public static final String PROP_JUMP_SERVERS = "i2ptunnel.httpclient.jumpServers";
@@ -1238,8 +1239,8 @@ public class I2PTunnelHTTPClient extends I2PTunnelHTTPClientBase implements Runn
             // Top-level navigations identified by Fetch Metadata are not blocked.
             // Not applied to the internal proxy.i2p server, which supplies error-page assets.
             if (!usingInternalServer &&
-                Boolean.parseBoolean(getTunnel().getClientOptions().getProperty(PROP_BLOCK_CROSS_NETWORK,
-                                     Boolean.toString(DEFAULT_BLOCK_CROSS_NETWORK)))) {
+                Boolean.parseBoolean(getTunnel().getClientOptions().getProperty(PROP_BLOCK_CROSS_NETWORK_SUBRESOURCES,
+                                     Boolean.toString(DEFAULT_BLOCK_CROSS_NETWORK_SUBRESOURCES)))) {
                 boolean targetIsClearnet = usingWWWProxy || usingInternalOutproxy;
                 if (isCrossNetworkResourceRequest(referer, secFetchDest, secFetchMode, targetIsClearnet)) {
                     if (_log.shouldWarn())
@@ -1807,14 +1808,17 @@ public class I2PTunnelHTTPClient extends I2PTunnelHTTPClientBase implements Runn
      */
     static boolean isCrossNetworkResourceRequest(String referer, String secFetchDest,
                                                  String secFetchMode, boolean targetIsClearnet) {
+        // Require Fetch Metadata so plain-HTTP origins that omit Sec-Fetch-*
+        // headers do not have user-initiated cross-network link clicks blocked.
+        if (secFetchMode == null && secFetchDest == null)
+            return false;
         // A top-level navigation is user intent; never block it. Prefer the
         // explicit Fetch Metadata signal when the browser supplies it.
         if (secFetchMode != null) {
             if (secFetchMode.equals("navigate") || secFetchMode.equals("nested-navigate"))
                 return false;
-        } else if (secFetchDest != null) {
-            if (secFetchDest.equals("document"))
-                return false;
+        } else if (secFetchDest.equals("document")) {
+            return false;
         }
         // The origin network can only be established from the Referer.
         if (referer == null)
