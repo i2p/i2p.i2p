@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 import net.i2p.I2PAppContext;
 import net.i2p.data.DataHelper;
@@ -55,6 +56,9 @@ import net.i2p.util.Log;
 class MailPart {
 
 	private static final OutputStream DUMMY_OUTPUT = new DummyOutputStream();
+	private static final Pattern CONTENT_TYPE_PATTERN = Pattern.compile("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+");
+	private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
+
 	public final String[] headerLines;
 	/** encoding non-null */
 	public final String type, encoding, name,
@@ -154,7 +158,7 @@ class MailPart {
 				}
 			}
 			else if( hlc.startsWith( "content-type: " ) ) {
-				x_type = getFirstAttribute( headerLines[i] ).toLowerCase(Locale.US);
+				x_type = sanitizeContentType(getFirstAttribute( headerLines[i] ).toLowerCase(Locale.US));
 				/*
 				 * extract boundary, name and charset from content type
 				 */
@@ -401,6 +405,15 @@ class MailPart {
 		InputStream in = buffer.getInputStream();
 		DataHelper.skip(in, buffer.getOffset() + beginBody + offset);
 		return new LimitInputStream(in, end - beginBody - offset);
+	}
+
+	/**
+	 *  @since 0.9.72
+	 */
+	static String sanitizeContentType(String type) {
+		if (type != null && CONTENT_TYPE_PATTERN.matcher(type).matches())
+			return type;
+		return DEFAULT_CONTENT_TYPE;
 	}
 
 	private static String getFirstAttribute( String line )

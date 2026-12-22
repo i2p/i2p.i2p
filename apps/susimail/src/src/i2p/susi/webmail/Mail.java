@@ -41,6 +41,7 @@ import java.io.PrintWriter;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
@@ -99,10 +100,19 @@ class Mail {
 	public String error;
 
 	public boolean markForDeletion;
+	private final boolean isDraft;
 	private final Log _log;
 	
 	public Mail(String uidl) {
+		this(uidl, false);
+	}
+
+	/**
+	 *  @since 0.9.72
+	 */
+	public Mail(String uidl, boolean isDraft) {
 		this.uidl = uidl;
+		this.isDraft = isDraft;
 		//formattedSender = unknown;
 		subject = "";
 		formattedDate = unknown;
@@ -452,7 +462,15 @@ class Mail {
 						String line = headerLines[j];
 						if( line.length() == 0 )
 							break;
-
+						if (!isDraft && line.startsWith(Draft.HDR_ATTACH)) {
+							// strip injected
+							for (int i = j; i < headerLines.length - 1; i++) {
+								headerLines[i] = headerLines[i + 1];
+							}
+							headerLines = Arrays.copyOf(headerLines, headerLines.length - 1);
+							j--;
+							continue;
+						}
 						String hlc = line.toLowerCase(Locale.US);
 						if (hlc.startsWith("from:")) {
 							sender = line.substring( 5 ).trim();

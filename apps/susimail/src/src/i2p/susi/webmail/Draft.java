@@ -27,11 +27,11 @@ class Draft extends Mail {
 	private final List<Attachment> attachments;
 	private String[] bcc;        // addresses only, enclosed by <>
 	private long size;
-	private static final String HDR_ATTACH = "X-I2P-Attachment: ";
+	public static final String HDR_ATTACH = "X-I2P-Attachment: ";
 	public static final String HDR_BCC = "Bcc: ";
 	
 	public Draft(String uidl) {
-		super(uidl);
+		super(uidl, true);
 		attachments = new ArrayList<Attachment>(4);
 	}
 

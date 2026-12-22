@@ -1401,7 +1401,7 @@ public class WebMail extends HttpServlet
 									try {
 										mp.decode(0, out);
 										ok = true;
-										attachments.add(new Attachment(mp.name, mp.type, mp.encoding, f));
+										attachments.add(new Attachment(mp.name, MailPart.sanitizeContentType(mp.type), mp.encoding, f));
 									} catch (IOException e) {
 										sessionObject.error += _t("Error reading uploaded file: {0}", e.getMessage()) + '\n';
 									} finally {
