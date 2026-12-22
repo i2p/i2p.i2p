@@ -2289,17 +2289,17 @@ public class WebMail extends HttpServlet
 		    httpRequest.getParameter(CID_ATTACHMENT) != null ||
 		    httpRequest.getParameter(DRAFT_ATTACHMENT) != null) {
 			// we don't even let the iframe get to the console, it must be within /susimail/
-			String me = "127.0.0.1:7657";
+			String me = "http://127.0.0.1:7657";
 			String requrl = httpRequest.getRequestURL().toString();
 			try {
 				URI uri = new URI(requrl);
-				me = uri.getHost() + ':' + uri.getPort();
+				me = new URI(uri.getScheme(), uri.getRawAuthority(), null, null, null).toASCIIString();
 			} catch(URISyntaxException use) {}
 			// img-src allows for cid: urls that were fixed up by RegexOutputStream
-			response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src " + me + "/js/iframeResizer.contentWindow.js; form-action 'none'; frame-ancestors " + me + myself + "; object-src 'none'; media-src 'none'; img-src " + me + myself + "; font-src 'none'; frame-src 'none'; worker-src 'none'");
+			response.setHeader("Content-Security-Policy", "default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'; script-src " + me + "/js/iframeResizer.contentWindow.js; form-action 'none'; frame-ancestors 'self'; object-src 'none'; media-src 'none'; img-src " + me + myself + "; font-src 'none'; frame-src 'none'; worker-src 'none'");
 			// character encoding will be set in sendAttachment()
 		} else {
-			response.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; media-src 'none'; img-src 'self'");
+			response.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'none'; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; media-src 'none'; img-src 'self'");
 			response.setCharacterEncoding("UTF-8");
 		}
 		response.setHeader("Permissions-Policy", "accelerometer=(), ambient-light-sensor=(), autoplay=(), battery=(), camera=(), display-capture=(), fullscreen=(self), geolocation=(), gyroscope=(), interest-cohort=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=(), vibrate=(), vr=()");
