@@ -555,10 +555,15 @@ class SAMv3Handler extends SAMv1Handler
 					return writeString(SESSION_ERROR, "Not a PRIMARY session");
 				PrimarySession msess = (PrimarySession) session;
 				String msg;
-				if (opcode.equals("ADD")) {
-					msg = msess.add(nick, style, props);
-				} else {
-					msg = msess.remove(nick, props);
+				// don't let exceptions kill primary session
+				try {
+					if (opcode.equals("ADD")) {
+						msg = msess.add(nick, style, props);
+					} else {
+						msg = msess.remove(nick, props);
+					}
+				} catch (Exception e) {
+					msg = e.toString();
 				}
 				if (msg == null)
 					return writeString("SESSION STATUS RESULT=OK ID=\"" + nick + '"', opcode + ' ' + nick);
@@ -572,16 +577,24 @@ class SAMv3Handler extends SAMv1Handler
 			}
 		} catch (DataFormatException e) {
 			_log.error("Invalid SAM destination specified", e);
-			return writeString("SESSION STATUS RESULT=INVALID_KEY", e.getMessage());
+			boolean rv = writeString("SESSION STATUS RESULT=INVALID_KEY", e.getMessage());
+			closeSessions();
+			return rv;
 		} catch (I2PSessionException e) {
 			_log.error("Failed to start SAM session", e);
-			return writeString(SESSION_ERROR, e.getMessage());
+			boolean rv = writeString(SESSION_ERROR, e.getMessage());
+			closeSessions();
+			return rv;
 		} catch (SAMException e) {
 			_log.error("Failed to start SAM session", e);
-			return writeString(SESSION_ERROR, e.getMessage());
+			boolean rv = writeString(SESSION_ERROR, e.getMessage());
+			closeSessions();
+			return rv;
 		} catch (IOException e) {
 			_log.error("Failed to start SAM session", e);
-			return writeString(SESSION_ERROR, e.getMessage());
+			boolean rv = writeString(SESSION_ERROR, e.getMessage());
+			closeSessions();
+			return rv;
 		} finally {
 			if (detector != null) {
 				// kill the detector
@@ -599,6 +612,26 @@ class SAMv3Handler extends SAMv1Handler
 				session = null ;
 			}
 		}
+	}
+
+	/**
+	 *  Cleanup on failed start() above
+         *  @since 0.9.72
+         */
+	private void closeSessions() {
+		if (streamSession != null) {
+			streamSession.close();
+			streamSession = null;
+		}
+		if (datagramSession != null) {
+			datagramSession.close();
+			datagramSession = null;
+		}
+		if (rawSession != null) {
+			rawSession.close();
+			rawSession = null;
+		}
+		session = null;
 	}
 
 	/**
