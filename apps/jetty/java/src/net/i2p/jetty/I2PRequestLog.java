@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.StringWriter;
 import java.text.SimpleDateFormat;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -33,6 +34,7 @@ import java.util.zip.GZIPOutputStream;
 
 import javax.servlet.http.Cookie;
 
+import org.eclipse.jetty.server.AsyncRequestLogWriter;
 import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.RequestLog;
 import org.eclipse.jetty.server.Response;
@@ -94,7 +96,8 @@ public class I2PRequestLog extends AbstractLifeCycle implements RequestLog
     private transient OutputStream _out;
     private transient OutputStream _fileOut;
     private transient DateCache _logDateCache;
-    private transient java.io.Writer _writer;
+    private transient volatile java.io.Writer _writer;
+    private transient volatile AsyncRequestLogWriter _asyncWriter;
 
     private final static boolean DEFAULT_GZIP = false;
     private static final int DEFAULT_MIN_GZIP_SIZE = 64*1024;
@@ -142,6 +145,9 @@ public class I2PRequestLog extends AbstractLifeCycle implements RequestLog
     
     public String getDatedFilename()
     {
+        AsyncRequestLogWriter asyncWriter = _asyncWriter;
+        if (asyncWriter != null)
+            return asyncWriter.getDatedFilename();
         if (_fileOut instanceof RolloverFileOutputStream)
             return ((RolloverFileOutputStream)_fileOut).getDatedFilename();
         return null;
@@ -292,7 +298,9 @@ public class I2PRequestLog extends AbstractLifeCycle implements RequestLog
         
         try 
         {
-            if (_fileOut == null)
+            AsyncRequestLogWriter asyncWriter = _asyncWriter;
+            java.io.Writer writer = _writer;
+            if (asyncWriter == null && writer == null)
                 return;
 
             StringBuilder buf = new StringBuilder(160);
@@ -372,33 +380,31 @@ public class I2PRequestLog extends AbstractLifeCycle implements RequestLog
                     buf.append(" - ");
 
 
-            if (!_extended && !_logCookies && !_logLatency)
+            if (_extended)
             {
-                synchronized(_writer)
-                {
-                    buf.append(System.getProperty("line.separator", "\n"));
-                    _writer.write(buf.toString());
-                    _writer.flush();
-                }
+                StringWriter extended = new StringWriter(128);
+                logExtended(request, response, extended);
+                buf.append(extended.toString());
+            }
+
+            if (_logLatency)
+            {
+                buf.append(' ');
+                buf.append(Long.toString(System.currentTimeMillis() - Request.getTimeStamp(request)));
+            }
+
+            if (asyncWriter != null)
+            {
+                // AsyncRequestLogWriter appends System.lineSeparator().
+                asyncWriter.write(buf.toString());
             }
             else
             {
-                synchronized(_writer)
+                buf.append(System.getProperty("line.separator", "\n"));
+                synchronized(writer)
                 {
-                    _writer.write(buf.toString());
-
-                    // TODO do outside synchronized scope
-                    if (_extended)
-                        logExtended(request, response, _writer);
-
-                    if (_logLatency)
-                    {
-                        _writer.write(' ');
-                        _writer.write(Long.toString(System.currentTimeMillis() - Request.getTimeStamp(request)));
-                    }
-
-                    _writer.write(System.getProperty("line.separator", "\n"));
-                    _writer.flush();
+                    writer.write(buf.toString());
+                    writer.flush();
                 }
             }
         } 
@@ -444,20 +450,23 @@ public class I2PRequestLog extends AbstractLifeCycle implements RequestLog
             _logDateCache = new DateCache(_logDateFormat, _logLocale, _logTimeZone);
         }
         
-        if (_filename != null) 
+        if (_gzip && _filename != null)
         {
-            if (_gzip)
-                _fileOut = new GzipRFOS(_filename,_append,_retainDays,TimeZone.getTimeZone(_logTimeZone),_filenameDateFormat,null, _minGzipSize);
-            else
-                _fileOut = new RolloverFileOutputStream(_filename,_append,_retainDays,TimeZone.getTimeZone(_logTimeZone),_filenameDateFormat,null);
+            _fileOut = new GzipRFOS(_filename,_append,_retainDays,TimeZone.getTimeZone(_logTimeZone),_filenameDateFormat,null, _minGzipSize);
             _closeOut = true;
+            _out = _fileOut;
+            _writer = new OutputStreamWriter(_out, "UTF-8");
         }
-        else 
-            _fileOut = System.err;
-        
-        _out = _fileOut;
-        
-        _writer = new OutputStreamWriter(_out, "UTF-8");
+        else
+        {
+            AsyncRequestLogWriter asyncWriter = new AsyncRequestLogWriter(_filename);
+            asyncWriter.setAppend(_append);
+            asyncWriter.setRetainDays(_retainDays);
+            asyncWriter.setTimeZone(_logTimeZone);
+            asyncWriter.setFilenameDateFormat(_filenameDateFormat);
+            asyncWriter.start();
+            _asyncWriter = asyncWriter;
+        }
         super.doStart();
     }
 
@@ -465,15 +474,25 @@ public class I2PRequestLog extends AbstractLifeCycle implements RequestLog
     protected void doStop() throws Exception
     {
         super.doStop();
-        try {if (_writer != null) _writer.flush();} catch (IOException e) {}
-        if (_out != null && _closeOut) 
-            try {_out.close();} catch (IOException e) {}
-            
-        _out = null;
-        _fileOut = null;
-        _closeOut = false;
-        _logDateCache = null;
-        _writer = null;
+        AsyncRequestLogWriter asyncWriter = _asyncWriter;
+        _asyncWriter = null;
+        try
+        {
+            if (asyncWriter != null)
+                asyncWriter.stop();
+            if (_writer != null)
+                try {_writer.flush();} catch (IOException e) {}
+            if (_out != null && _closeOut)
+                try {_out.close();} catch (IOException e) {}
+        }
+        finally
+        {
+            _out = null;
+            _fileOut = null;
+            _closeOut = false;
+            _logDateCache = null;
+            _writer = null;
+        }
     }
 
     /* ------------------------------------------------------------ */
