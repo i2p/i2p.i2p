@@ -55,12 +55,9 @@ public class FIFOBandwidthRefiller implements Runnable {
     // no longer allow unlimited bandwidth - the user must specify a value, else use defaults below (KBps)
     public static final int DEFAULT_INBOUND_BANDWIDTH = 300;
     /**
-     *  Caution, do not make DEFAULT_OUTBOUND_BANDWIDTH * DEFAULT_SHARE_PCT &gt; 32
-     *  without thinking about the implications (default connection limits, for example)
-     *  of moving the default bandwidth class from L to M, or maybe
-     *  adjusting bandwidth class boundaries.
+     *  Top of the N cap range after math and 80% share
      */
-    public static final int DEFAULT_OUTBOUND_BANDWIDTH = 60;
+    public static final int DEFAULT_OUTBOUND_BANDWIDTH = 175;
     public static final int DEFAULT_INBOUND_BURST_BANDWIDTH = 300;
     public static final int DEFAULT_OUTBOUND_BURST_BANDWIDTH = 60;
 
