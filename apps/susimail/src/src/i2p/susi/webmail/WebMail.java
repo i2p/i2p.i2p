@@ -3468,7 +3468,7 @@ public class WebMail extends HttpServlet
 				} catch (IOException ioe) {
 					sessionObject.error += "Draft decode error: " + ioe.getMessage() + '\n';
 				}
-				text = body.toString();
+				text = quoteHTML(body.toString());
 				List<Attachment> a = draft.getAttachments();
 				if (!a.isEmpty()) {
 					if (sessionObject.attachments == null)
