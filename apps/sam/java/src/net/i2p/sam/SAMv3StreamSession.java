@@ -343,6 +343,7 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 	    	
 	    	public void run()
 	    	{
+			Log log = I2PAppContext.getGlobalContext().logManager().getLog(SAMv3StreamSession.class);
 	    		while (getSocketServer() != null) {
 	    			
 	    			// wait and accept a connection from I2P side
@@ -357,13 +358,11 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 				} catch (SocketTimeoutException ste) {
 					continue;
 				} catch (ConnectException ce) {
-					Log log = I2PAppContext.getGlobalContext().logManager().getLog(SAMv3StreamSession.class);
 					if (log.shouldLog(Log.WARN))
 						log.warn("Error accepting", ce);
 					try { Thread.sleep(50); } catch (InterruptedException ie) {}
 					continue;
 				} catch (I2PException ipe) {
-					Log log = I2PAppContext.getGlobalContext().logManager().getLog(SAMv3StreamSession.class);
 					if (log.shouldLog(Log.WARN))
 						log.warn("Error accepting", ipe);
 					break;
@@ -381,7 +380,6 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 									_sslSocketFactory = new I2PSSLSocketFactory(
 									    ctx, true, "certificates/sam");
 								} catch (GeneralSecurityException gse) {
-									Log log = ctx.logManager().getLog(SAMv3StreamSession.class);
 									log.error("SSL error", gse);
 									try {
 										i2ps.reset();
@@ -398,7 +396,6 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 		    				clientServerSock = SocketChannel.open(addr) ;
 		    			}
 	    			} catch (IOException ioe) {
-					Log log = I2PAppContext.getGlobalContext().logManager().getLog(SAMv3StreamSession.class);
 					if (log.shouldLog(Log.WARN))
 						log.warn("Error forwarding", ioe);
 					try {
@@ -437,7 +434,18 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 	    					i2ps.reset();
 	    				} catch (IOException ee) {}
 	    				continue ;
-	    			}
+				} catch (RuntimeException e) {
+					// out of threads?
+					log.error("Error forwarding", e);
+					try {
+						clientServerSock.close();
+					} catch (IOException ee) {}
+					try {
+						i2ps.reset();
+					} catch (IOException ee) {}
+					try { Thread.sleep(1000); } catch (InterruptedException ie) {}
+					continue;
+				}
 	    		}
 	    	}
 	    }

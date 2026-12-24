@@ -895,6 +895,11 @@ class SAMv3Handler extends SAMv1Handler
 				if (_log.shouldLog(Log.DEBUG))
 					_log.debug("STREAM ACCEPT failed", e);
 				notifyStreamResult ( verbose, "ALREADY_ACCEPTING", e.getMessage());
+			} catch (RuntimeException e) {
+				// out of threads?
+				_log.error("STREAM ACCEPT failed", e);
+				notifyStreamResult ( verbose, "I2P_ERROR", e.getMessage() );
+				try { Thread.sleep(1000); } catch (InterruptedException ie) {}
 			}
 		} catch (IOException e) {
 		}
