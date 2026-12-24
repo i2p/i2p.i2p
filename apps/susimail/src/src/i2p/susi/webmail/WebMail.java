@@ -2749,8 +2749,14 @@ public class WebMail extends HttpServlet
 				}
 				if (state == State.NEW) {
 					String newUIDL = request.getParameter(NEW_UIDL);
-					if (newUIDL == null || newUIDL.length() <= 0)
+					if (newUIDL == null || newUIDL.length() <= 0) {
 						newUIDL = Base64.encode(ctx.random().nextLong() + "drft");
+					} else {
+						// spoof check
+						byte[] b = Base64.decode(newUIDL);
+						if (b == null)
+							newUIDL = Base64.encode(ctx.random().nextLong() + "drft");
+					}
 					out.println("<input type=\"hidden\" name=\"" + NEW_UIDL + "\" value=\"" + newUIDL + "\">");
 				}
 				if( state == State.SHOW || state == State.NEW) {
