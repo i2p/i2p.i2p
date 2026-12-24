@@ -128,13 +128,14 @@ class TestJob extends JobImpl {
         }
     }
     
-    private void sendTest(I2NPMessage m, int testPeriod) {
+    private void sendTest(DeliveryStatusMessage msg, int testPeriod) {
         // garlic route that DeliveryStatusMessage to ourselves so the endpoints and gateways
         // can't tell its a test.  to simplify this, we encrypt it with a random key and tag,
         // remembering that key+tag so that we can decrypt it later.  this means we can do the
         // garlic encryption without any ElGamal (yay)
         final RouterContext ctx = getContext();
         _id = __id.getAndIncrement();
+        I2NPMessage m;
         if (ctx.random().nextInt(4) != 0) {
             MessageWrapper.OneTimeSession sess;
             // NOTE:
@@ -155,11 +156,11 @@ class TestJob extends JobImpl {
             if (sess.tag != null) {
                 // AES
                 _encryptTag = sess.tag;
-                m = MessageWrapper.wrap(ctx, m, sess.key, sess.tag);
+                m = MessageWrapper.wrap(ctx, msg, sess.key, sess.tag);
             } else {
                 // ratchet
                 _ratchetEncryptTag = sess.rtag;
-                m = MessageWrapper.wrap(ctx, m, sess.key, sess.rtag);
+                m = MessageWrapper.wrap(ctx, msg, sess.key, sess.rtag);
             }
             if (m == null) {
                 // overloaded / unknown peers / etc
@@ -168,6 +169,12 @@ class TestJob extends JobImpl {
             }
         } else {
             // Periodically send unencrypted DSM to provide cover for netdb replies
+            // clamp
+            long a = msg.getArrival();
+            a /= 1000;
+            a *= 1000;
+            msg.setArrival(a);
+            m = msg;
             if (_log.shouldDebug())
                 _log.debug("Sending tunnel test unencrypted, test #" + _id);
         }
