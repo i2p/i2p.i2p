@@ -205,6 +205,8 @@ class Mail {
 			_log.error("Decode error", de);
 		} catch (RuntimeException e) {
 			_log.error("Parse error", e);
+		} catch (StackOverflowError e) {
+			_log.error("Parts nested too deep", e);
 		} finally {
 			if (in != null) try { in.close(); } catch (IOException ioe) {}
 			rb.readComplete(success);
