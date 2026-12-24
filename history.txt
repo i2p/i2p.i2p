@@ -1,3 +1,34 @@
+2026-12-24 zzz
+ * Console: Add base-uri to CSP (GH #274)
+ * Eepsite: Fix up help pages (GH #277)
+ * Jetty: Escape agent and referer fields in request log (GH #309)
+ * Router:
+   - Ensure job timings only updated once on clock change (GH #251)
+   - Increase default bandwidth (GH #133)
+ * SAM:
+   - Catch exception when out of threads accepting/forwarding
+   - Cleanup session after start() exceptions
+ * Susimail:
+   - Add base-uri to CSP (GH #293)
+   - Catch StackOverflowError on parts nested too deep
+   - Check that newmsg param is valid b64
+   - Escape message body on compose page
+ * Tunnels:
+   - Clamp TestJob DSM timestamp when unencrypted
+   - Validate config quantity bounds
+
+2026-12-23 zzz
+ * Eepsite: Consolidate inlined error page CSS (GH #278)
+
+2026-12-22 zzz
+ * Susimail: Sanitize content-type in MailPart (Gitea #554)
+
+2026-12-21 zzz
+ * Addressbook: Limit hostname, dest, and props lengths when parsing
+ * Blockfile: Do not lose remaining entries in span after serialization failure
+ * BFNS: Reduce max dests per host to conform to serialized limit
+ * Sybil: Do not load the blocklist file when blocking is disabled
+
 2026-12-20 zzz
  * Console:
    - Fix authentication broken by upgrade to Jetty 12.0.42
