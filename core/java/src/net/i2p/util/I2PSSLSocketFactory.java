@@ -126,7 +126,8 @@ public class I2PSSLSocketFactory {
      *  @since 0.9.16
      */
     public static final List<String> EXCLUDE_PROTOCOLS = Collections.unmodifiableList(Arrays.asList(new String[] {
-        "SSLv2Hello", "SSLv3"
+        // From Jetty SslContextFactory DEFAULT_EXCLUDED_PROTOCOLS
+        "SSL", "SSLv2", "SSLv2Hello", "SSLv3"
     }));
 
     /**
@@ -151,6 +152,7 @@ public class I2PSSLSocketFactory {
      *  We exclude everything that Java 8 disables by default, plus some others.
      *  ref: http://docs.oracle.com/javase/8/docs/technotes/guides/security/SunProviders.html
      *  See also: https://developer.android.com/reference/javax/net/ssl/SSLSocket.html
+     *  See also Jetty SslContextFactory DEFAULT_EXCLUDED_CIPHER_SUITES
      *  Unmodifiable.
      *  Public for RouterConsoleRunner.
      *  @since 0.9.16
