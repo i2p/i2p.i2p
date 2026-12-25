@@ -10,6 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import net.i2p.I2PAppContext;
 import net.i2p.app.ClientAppManager;
 import net.i2p.crypto.EncType;
+import net.i2p.crypto.SessionKeyManager;
 import net.i2p.data.Hash;
 import net.i2p.data.PublicKey;
 import net.i2p.data.RoutingKeyGenerator;
@@ -666,7 +667,10 @@ public class RouterContext extends I2PAppContext {
         synchronized (_lock3) {
             if (_sessionKeyManager == null) {
                 PublicKey pk = keyManager().getPublicKey();
-                if (pk != null && pk.getType() == EncType.ECIES_X25519) {
+                if (_router != null && _router.isFinalShutdownInProgress()) {
+                    // dummy, RatchetSKM would start the ECIES threads just to stop them
+                    _sessionKeyManager = new SessionKeyManager(this);
+                } else if (pk != null && pk.getType() == EncType.ECIES_X25519) {
                     RatchetSKM rskm = new RatchetSKM(this);
                     //_sessionKeyManager = new MuxedSKM(tskm, rskm);
                     _sessionKeyManager = rskm;

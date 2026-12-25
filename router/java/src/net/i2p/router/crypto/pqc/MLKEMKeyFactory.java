@@ -32,7 +32,8 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
     private final int _calcDelay;
     private final LinkedBlockingQueue<KeyPair> _keys;
     private final EncType _type;
-    private volatile boolean _isRunning;
+    // true from the start, so run2() can't undo a shutdown() that came first
+    private volatile boolean _isRunning = true;
     private long _checkDelay = 10 * 1000;
 
     private final static String PROP_MLKEM_PRECALC_MIN = "crypto.mlkem.precalc.min";
@@ -83,7 +84,15 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
      */
     public void shutdown() {
         _isRunning = false;
-        this.interrupt();
+        interrupt();
+        // Let an in-flight precalc finish before Router stops Fortuna.
+        if (Thread.currentThread() != this) {
+            try {
+                join(2000);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        }
         _keys.clear();
     }
 
@@ -100,7 +109,6 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
     }
 
     private void run2() throws GeneralSecurityException {
-        _isRunning = true;
         while (_isRunning) {
             int startSize = getSize();
             // Adjust delay
@@ -113,7 +121,8 @@ public class MLKEMKeyFactory extends I2PThread implements KeyFactory {
                 // throw away one when full in addValues()
                 while (getSize() < _maxSize && _isRunning) {
                     long curStart = System.currentTimeMillis();
-                    if (!addKeys(precalc()))
+                    KeyPair pair = precalc();
+                    if (!_isRunning || !addKeys(pair))
                         break;
                     long curCalc = System.currentTimeMillis() - curStart;
                     // for some relief...

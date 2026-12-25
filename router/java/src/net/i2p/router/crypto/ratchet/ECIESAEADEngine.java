@@ -63,6 +63,7 @@ public final class ECIESAEADEngine {
     // For now, started on demand, see getHybridKeyFactory()
     private MLKEMKeyFactory _mlkem768Thread;
     private boolean _isRunning;
+    private boolean _isShutdown;
 
     private static final byte[] ZEROLEN = new byte[0];
     private static final int TAGLEN = 8;
@@ -146,7 +147,7 @@ public final class ECIESAEADEngine {
      *  May be called multiple times
      */
     public synchronized void startup() {
-        if (!_isRunning) {
+        if (!_isRunning && !_isShutdown) {
             _edhThread.start();
             _isRunning = true;
         }
@@ -156,6 +157,7 @@ public final class ECIESAEADEngine {
      *  Cannot be restarted
      */
     public synchronized void shutdown() {
+        _isShutdown = true;
         _isRunning = false;
         _edhThread.shutdown();
         synchronized(this) {
@@ -437,6 +439,9 @@ public final class ECIESAEADEngine {
               //return MLKEM.MLKEM768KeyFactory;
               // threaded, start on demand for now
               synchronized(this) {
+                  // too late to start a thread
+                  if (_isShutdown)
+                      return MLKEM.MLKEM768KeyFactory;
                   if (_mlkem768Thread == null) {
                       _mlkem768Thread = new MLKEMKeyFactory(_context, EncType.MLKEM768_X25519_INT);
                       _mlkem768Thread.start();
