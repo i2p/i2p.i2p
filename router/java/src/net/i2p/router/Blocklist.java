@@ -385,8 +385,12 @@ public class Blocklist {
     private int readBlocklistFile(BLFile blf, long[] blocklist, int count) {
         File blFile = blf.file;
         if (blFile == null || (!blFile.exists()) || blFile.length() <= 0) {
-            if (_log.shouldLog(Log.WARN))
-                _log.warn("Blocklist file not found: " + blFile);
+            if (blf.id.equals(ID_SYSTEM)) {
+                _log.logAlways(Log.WARN, "Blocklist file " + blFile + " not found, contact packager");
+            } else {
+                if (_log.shouldWarn())
+                    _log.warn("Blocklist file not found: " + blFile);
+            }
             return count;
         }
 
