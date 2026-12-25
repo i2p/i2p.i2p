@@ -143,7 +143,7 @@ class SAMDatagramSession extends SAMMessageSession {
             }
             proto = I2PSession.PROTO_DATAGRAM;
         } else if (version == 2) {
-            Hash h = new Destination(dest).calculateHash();
+            Hash h = SAMUtils.getDest(dest).calculateHash();
             dgram = Datagram2.make(I2PAppContext.getGlobalContext(), getI2PSession(), data, h);
             proto = I2PSession.PROTO_DATAGRAM2;
         } else {
@@ -173,7 +173,7 @@ class SAMDatagramSession extends SAMMessageSession {
             }
             proto = I2PSession.PROTO_DATAGRAM;
         } else if (version == 2) {
-            Hash h = new Destination(dest).calculateHash();
+            Hash h = SAMUtils.getDest(dest).calculateHash();
             dgram = Datagram2.make(I2PAppContext.getGlobalContext(), getI2PSession(), data, h);
             proto = I2PSession.PROTO_DATAGRAM2;
         } else {
