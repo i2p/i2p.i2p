@@ -990,7 +990,7 @@ class ConnectionManager {
         if (ba == null)
             return new byte[0];
         byte[] rv = new byte[ba.getValid()];
-        System.arraycopy(ba, ba.getOffset(), rv, 0, ba.getValid());
+        System.arraycopy(ba.getData(), ba.getOffset(), rv, 0, ba.getValid());
         return rv;
     }
 
