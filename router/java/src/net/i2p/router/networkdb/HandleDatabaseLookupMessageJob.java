@@ -139,7 +139,7 @@ public class HandleDatabaseLookupMessageJob extends JobImpl {
             RouterInfo info = (RouterInfo) dbe;
             if (searchKey.equals(_us)) {
                 sendData(searchKey, info, fromKey, toTunnel);
-            } else if (info.isCurrent(EXPIRE_DELAY)) {
+            } else if (answerAllQueries() && info.isCurrent(EXPIRE_DELAY)) {
                 if (info.isHidden()) {
                     if (_log.shouldLog(Log.DEBUG))
                         _log.debug("Not answering a query for a hidden peer");
