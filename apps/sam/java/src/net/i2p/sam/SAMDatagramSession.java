@@ -124,7 +124,7 @@ class SAMDatagramSession extends SAMMessageSession {
     /**
      * Send bytes through a SAM DATAGRAM session.
      *
-     * @param dest Destination
+     * @param dest Destination or hostname or b32
      * @param data Bytes to be sent
      * @param proto ignored, will always use PROTO_DATAGRAM (17), PROTO_DATAGRAM2 (19), or PROTO_DATAGRAM3 (20)
      *
@@ -143,7 +143,7 @@ class SAMDatagramSession extends SAMMessageSession {
             }
             proto = I2PSession.PROTO_DATAGRAM;
         } else if (version == 2) {
-            Hash h = new Destination(dest).calculateHash();
+            Hash h = SAMUtils.getDest(dest).calculateHash();
             dgram = Datagram2.make(I2PAppContext.getGlobalContext(), getI2PSession(), data, h);
             proto = I2PSession.PROTO_DATAGRAM2;
         } else {
@@ -156,6 +156,7 @@ class SAMDatagramSession extends SAMMessageSession {
     /**
      * Send bytes through a SAM DATAGRAM session.
      *
+     * @param dest Destination or hostname or b32
      * @param proto ignored, will always use PROTO_DATAGRAM (17), PROTO_DATAGRAM2 (19), or PROTO_DATAGRAM3 (20)
      * @since 0.9.25
      */
@@ -173,7 +174,7 @@ class SAMDatagramSession extends SAMMessageSession {
             }
             proto = I2PSession.PROTO_DATAGRAM;
         } else if (version == 2) {
-            Hash h = new Destination(dest).calculateHash();
+            Hash h = SAMUtils.getDest(dest).calculateHash();
             dgram = Datagram2.make(I2PAppContext.getGlobalContext(), getI2PSession(), data, h);
             proto = I2PSession.PROTO_DATAGRAM2;
         } else {
