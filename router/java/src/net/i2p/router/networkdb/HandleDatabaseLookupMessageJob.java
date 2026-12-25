@@ -31,6 +31,7 @@ import net.i2p.router.OutNetMessage;
 import net.i2p.router.Router;
 import net.i2p.router.RouterContext;
 import net.i2p.router.crypto.ratchet.RatchetSessionTag;
+import net.i2p.router.networkdb.kademlia.FloodfillNetworkDatabaseFacade;
 import net.i2p.router.networkdb.kademlia.MessageWrapper;
 import net.i2p.router.message.SendMessageDirectJob;
 import net.i2p.util.Log;
@@ -139,7 +140,9 @@ public class HandleDatabaseLookupMessageJob extends JobImpl {
             RouterInfo info = (RouterInfo) dbe;
             if (searchKey.equals(_us)) {
                 sendData(searchKey, info, fromKey, toTunnel);
-            } else if (answerAllQueries() && info.isCurrent(EXPIRE_DELAY)) {
+            } else if ((answerAllQueries() || FloodfillNetworkDatabaseFacade.isFloodfill(info)) &&
+                       info.isCurrent(EXPIRE_DELAY)) {
+                // only respond for floodfills if we are non-floodfill
                 if (info.isHidden()) {
                     if (_log.shouldLog(Log.DEBUG))
                         _log.debug("Not answering a query for a hidden peer");
