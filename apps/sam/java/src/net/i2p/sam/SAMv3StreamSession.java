@@ -55,6 +55,8 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 		private final Object socketServerLock = new Object();
 		/** this is ONLY set for FORWARD, not for ACCEPT */
 		private I2PServerSocket socketServer;
+		/** this is ONLY set for FORWARD on a subsession */
+		private Thread _forwarder;
 		/** this is the count of active ACCEPT sockets */
 		private final AtomicInteger _acceptors = new AtomicInteger();
 		/** for subsession only, null otherwise */
@@ -317,10 +319,12 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 				throw new SAMException("a forwarding server is already defined for this destination");
 			}
 	    		this.socketServer = this.socketMgr.getServerSocket();
+	    		SocketForwarder forwarder = new SocketForwarder(host, port, isSSL, verbose, sendPorts);
+	    		Thread t = new I2PAppThread(rec.getThreadGroup(), forwarder, "SAMV3StreamForwarder");
+	    		if (_acceptQueue != null)
+	    			_forwarder = t;
+	    		t.start();
 	    	}
-	    	
-	    	SocketForwarder forwarder = new SocketForwarder(host, port, isSSL, verbose, sendPorts);
-	    	(new I2PAppThread(rec.getThreadGroup(), forwarder, "SAMV3StreamForwarder")).start();
 	    }
 	    
 	    /**
@@ -358,6 +362,9 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 				} catch (SocketTimeoutException ste) {
 					continue;
 				} catch (ConnectException ce) {
+					// subsession, interrupted by stopForwardingIncoming()
+					if (_acceptQueue != null)
+						break;
 					if (log.shouldLog(Log.WARN))
 						log.warn("Error accepting", ce);
 					try { Thread.sleep(50); } catch (InterruptedException ie) {}
@@ -538,6 +545,13 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 	    		this.socketServer = null ;
 	                if (_log.shouldLog(Log.DEBUG))
 		    		_log.debug("nulling socketServer in stopForwardingIncoming. Object " + this );
+	    		if (_forwarder != null) {
+	    			// The server socket is shared with the primary session
+	    			// and the other subsessions, don't close it.
+	    			_forwarder.interrupt();
+	    			_forwarder = null;
+	    			return;
+	    		}
 	    	}
 	    	try {
 	    		server.close();
