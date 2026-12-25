@@ -23,6 +23,7 @@ import java.nio.channels.SocketChannel;
 import java.security.GeneralSecurityException;
 import java.util.Properties;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.net.ssl.SSLException;
@@ -59,6 +60,7 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 		private final AtomicInteger _acceptors = new AtomicInteger();
 		/** for subsession only, null otherwise */
 		private final LinkedBlockingQueue<I2PSocket> _acceptQueue;
+		private volatile boolean _closed;
 
 		private static I2PSSLSocketFactory _sslSocketFactory;
 	
@@ -125,6 +127,7 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 	     * Take a socket from the accept queue.
 	     * Only for subsession, throws IllegalStateException otherwise.
 	     *   
+	     * @throws ConnectException if the session is closed, or if interrupted
 	     * @since 0.9.25
 	     */
 	    private I2PSocket acceptSocket() throws ConnectException {
@@ -132,7 +135,12 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 		    throw new IllegalStateException();
 		try {
 			// TODO there's no CoDel or expiration in this queue
-			return _acceptQueue.take();
+			while (!_closed) {
+				I2PSocket rv = _acceptQueue.poll(2, TimeUnit.SECONDS);
+				if (rv != null)
+					return rv;
+			}
+			throw new ConnectException("session closed");
 		} catch (InterruptedException ie) {
 			ConnectException ce = new ConnectException("interrupted");
 			ce.initCause(ie);
@@ -550,6 +558,11 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 	     */
 	    @Override
 	    public void close() {
+		// for subsession, stop the acceptors and the forwarder
+		_closed = true;
+		synchronized(this.socketServerLock) {
+			this.socketServer = null;
+		}
 		if (_isOwnSession)
 			socketMgr.destroySocketManager();
 	    }
