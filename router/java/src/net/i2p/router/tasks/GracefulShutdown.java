@@ -39,7 +39,7 @@ public class GracefulShutdown implements Runnable {
                         synchronized (Thread.currentThread()) {
                             Thread.currentThread().wait(2*1000);
                         }
-                    } catch (InterruptedException ie) {}
+                    } catch (InterruptedException ie) { break; }
                     _context.router().shutdown(gracefulExitCode);
                     return;
                 } else {
@@ -47,14 +47,14 @@ public class GracefulShutdown implements Runnable {
                         synchronized (Thread.currentThread()) {
                             Thread.currentThread().wait(10*1000);
                         }
-                    } catch (InterruptedException ie) {}
+                    } catch (InterruptedException ie) { break; }
                 }
             } else {
                 try {
                     synchronized (Thread.currentThread()) {
                         Thread.currentThread().wait();
                     }
-                } catch (InterruptedException ie) {}
+                } catch (InterruptedException ie) { break; }
             }
         }
     }

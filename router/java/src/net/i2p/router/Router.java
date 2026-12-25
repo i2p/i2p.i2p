@@ -1583,6 +1583,9 @@ public class Router implements RouterClock.ClockShiftListener {
             } catch (Throwable t) {}
         }
         ((RouterClock) _context.clock()).removeShiftListener(this);
+        // if GracefulShutdown didn't call us
+        if (Thread.currentThread() != _gracefulShutdownDetector)
+            _gracefulShutdownDetector.interrupt();
         _context.random().saveSeed();
         I2PThread.removeOOMEventListener(_oomListener);
         // Run the shutdown hooks first in case they want to send some goodbye messages
