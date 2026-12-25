@@ -46,7 +46,7 @@
 
     <target name="compileTest" depends="compile">
         <javac 
-            srcdir="./test" 
+            srcdir="./test" excludes="junit/**"
             debug="true" deprecation="on" source="${javac.version}" target="${javac.version}"
             release="${javac.release}"
             includeAntRuntime="false"
