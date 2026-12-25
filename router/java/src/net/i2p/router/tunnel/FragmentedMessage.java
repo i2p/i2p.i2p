@@ -250,6 +250,10 @@ class FragmentedMessage {
     public void failed() {
         synchronized (this) {
             releaseFragments();
+            if (_expireEvent != null) {
+                _expireEvent.cancel();
+                _expireEvent = null;
+            }
         }
     }
 
@@ -261,7 +265,7 @@ class FragmentedMessage {
         if (_releasedAfter > 0) {
              RuntimeException e = new RuntimeException("double free in FragmentedMessage");
              _log.error("FM releaseFragments()", e);
-             throw e;
+             return;
         }
         _releasedAfter = getLifetime();
         for (int i = 0; i <= _highFragmentNum; i++) {
