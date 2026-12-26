@@ -9,7 +9,9 @@ package net.i2p.sam;
  */
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.NoRouteToHostException;
@@ -18,6 +20,7 @@ import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
+import java.nio.channels.SelectableChannel;
 import java.nio.channels.WritableByteChannel;
 import java.nio.channels.SocketChannel;
 import java.security.GeneralSecurityException;
@@ -247,10 +250,13 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 		I2PSocket i2ps = null;
 		_acceptors.incrementAndGet();
 		try {
-			if (_acceptQueue != null)
+			if (_acceptQueue != null) {
 				i2ps = acceptSocket();
-			else
+				if (i2ps != null && i2ps.getPort() == PoisonSocket.POISON)
+					throw new ConnectException("Session closed");
+			} else {
 				i2ps = socketMgr.getServerSocket().accept();
+			}
 		} finally {
 			_acceptors.decrementAndGet();
 		}
@@ -348,11 +354,15 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 	    			
 	    			// wait and accept a connection from I2P side
 	    			I2PSocket i2ps;
+				_acceptors.incrementAndGet();
 	    			try {
-					if (_acceptQueue != null)
+					if (_acceptQueue != null) {
 						i2ps = acceptSocket();
-					else
+						if (i2ps != null && i2ps.getPort() == PoisonSocket.POISON)
+							break;
+					} else {
 		    				i2ps = getSocketServer().accept();
+					}
 	    				if (i2ps == null)
 		    				continue;
 				} catch (SocketTimeoutException ste) {
@@ -366,6 +376,8 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 					if (log.shouldLog(Log.WARN))
 						log.warn("Error accepting", ipe);
 					break;
+				} finally {
+					_acceptors.decrementAndGet();
 				}
 
 	    			// open a socket towards client
@@ -447,6 +459,8 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 					continue;
 				}
 	    		}
+			if (log.shouldDebug())
+				log.debug("Socket forwarder closed");
 	    	}
 	    }
 
@@ -546,11 +560,50 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 
 	    /**
 	     * Close the stream session
-	     * TODO Why do we override?
 	     */
 	    @Override
 	    public void close() {
+		// for subsession, stop the acceptors and the forwarder
+	    	synchronized (this.socketServerLock) {
+	    		this.socketServer = null;
+		}
+		if (_acceptQueue != null) {
+			I2PSocket poison = new PoisonSocket();
+			int cnt = _acceptors.get() + 1;
+			for (int i = 0; i < cnt; i++) {
+				_acceptQueue.offer(poison);
+			}
+		}
 		if (_isOwnSession)
 			socketMgr.destroySocketManager();
 	    }
+
+	/**
+	 * Simple end-of-queue marker.
+	 * Check with getPort() == POISON
+	 * @since 0.9.72
+	 */
+	private static class PoisonSocket implements I2PSocket {
+		public static final int POISON = -1;
+		public Destination getThisDestination() { return null; }
+		public Destination getPeerDestination() { return null; }
+		public InputStream getInputStream() { return null; }
+		public OutputStream getOutputStream() { return null; }
+		public SelectableChannel getChannel() { return null; }
+		public I2PSocketOptions getOptions() { return null; }
+		public void setOptions(I2PSocketOptions options) {}
+		public long getReadTimeout() { return -1; }
+		public void setReadTimeout(long ms) {}
+		public boolean isClosed() { return true; }
+		public void setSocketErrorListener(SocketErrorListener lsnr) {}
+		public int getPort() { return POISON; }
+		public int getLocalPort() { return POISON; }
+		public void reset() {}
+		public void close() {}
+
+		@Override
+		public String toString() {
+			return "POISON";
+		}
+	}
 }
