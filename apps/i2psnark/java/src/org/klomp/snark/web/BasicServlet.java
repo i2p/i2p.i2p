@@ -25,6 +25,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 
 import javax.servlet.ServletConfig;
 import javax.servlet.ServletException;
@@ -394,13 +395,35 @@ class BasicServlet extends HttpServlet
     {   
         String rtype = response.getContentType();
         String ctype = content.getContentType();
-        if (rtype != null) {
-            if (rtype.contains("javascript"))
-                response.setCharacterEncoding("ISO-8859-1");
-        } else if (ctype != null) {
-            response.setContentType(ctype);
-            if (ctype.contains("javascript"))
-                response.setCharacterEncoding("ISO-8859-1");
+        boolean forceAttachment = false;
+        if (content instanceof FileContent && ctype != null) {
+            String baseType = ctype.toLowerCase(Locale.US);
+            int semi = baseType.indexOf(';');
+            if (semi >= 0)
+                baseType = baseType.substring(0, semi).trim();
+            if (baseType.equals("text/html")) {
+                // Sandbox HTML torrent files like SusiMail email previews so users
+                // can view them inline without scripts, forms, or console-origin access.
+                response.setHeader("Content-Security-Policy",
+                                   "sandbox; default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'; " +
+                                   "script-src 'none'; form-action 'none'; frame-ancestors 'self'; " +
+                                   "object-src 'none'; media-src 'none'; font-src 'none'; frame-src 'none'; worker-src 'none'");
+            } else if (baseType.contains("javascript") || baseType.endsWith("/ecmascript") ||
+                       baseType.endsWith("/xml") || baseType.endsWith("+xml")) {
+                response.setHeader("Content-Disposition", "attachment");
+                response.setContentType("application/octet-stream");
+                forceAttachment = true;
+            }
+        }
+        if (!forceAttachment) {
+            if (rtype != null) {
+                if (rtype.contains("javascript"))
+                    response.setCharacterEncoding("ISO-8859-1");
+            } else if (ctype != null) {
+                response.setContentType(ctype);
+                if (ctype.contains("javascript"))
+                    response.setCharacterEncoding("ISO-8859-1");
+            }
         }
         response.setHeader("X-Content-Type-Options", "nosniff");
         long lml = content.getLastModified();
