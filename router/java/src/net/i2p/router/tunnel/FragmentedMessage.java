@@ -267,7 +267,7 @@ class FragmentedMessage {
              _log.error("FM releaseFragments()", e);
              return;
         }
-        _releasedAfter = getLifetime();
+        _releasedAfter = Math.max(1, getLifetime());
         for (int i = 0; i <= _highFragmentNum; i++) {
             ByteArray ba = _fragments[i];
             if (ba != null) {
