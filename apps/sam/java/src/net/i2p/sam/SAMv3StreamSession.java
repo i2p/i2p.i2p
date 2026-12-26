@@ -24,6 +24,7 @@ import java.nio.channels.SelectableChannel;
 import java.nio.channels.WritableByteChannel;
 import java.nio.channels.SocketChannel;
 import java.security.GeneralSecurityException;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -170,7 +171,16 @@ class SAMv3StreamSession  extends SAMStreamSession implements Session
 	    		DataFormatException, InterruptedIOException, IOException {
 
 	    	boolean verbose = !Boolean.parseBoolean(props.getProperty("SILENT"));
-	        Destination d = SAMUtils.getDest(dest);
+	        Destination d;
+	        if (dest.length() < 516 && dest.toLowerCase(Locale.US).endsWith(".b32.i2p")) {
+	            // lookup in-session so the router will use the client tunnels to get the LS
+	            // and put the LS in the client's netdb
+	            d = lookupDest(dest, null);
+	            if (d == null)
+	                throw new DataFormatException("Lease set not found");
+	        } else {
+	            d = SAMUtils.getDest(dest);
+	        }
 
 	        I2PSocketOptions opts = socketMgr.buildOptions(props);
 	        if (props.getProperty(I2PSocketOptions.PROP_CONNECT_TIMEOUT) == null)

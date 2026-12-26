@@ -23,6 +23,7 @@ import net.i2p.client.datagram.I2PInvalidDatagramException;
 import net.i2p.data.DataFormatException;
 import net.i2p.data.Destination;
 import net.i2p.data.Hash;
+import net.i2p.util.ConvertToHash;
 import net.i2p.util.Log;
 
 /**
@@ -143,7 +144,9 @@ class SAMDatagramSession extends SAMMessageSession {
             }
             proto = I2PSession.PROTO_DATAGRAM;
         } else if (version == 2) {
-            Hash h = SAMUtils.getDest(dest).calculateHash();
+            Hash h = ConvertToHash.getHash(dest);
+            if (h == null)
+                throw new I2PSessionException("Cannot resolve " + dest);
             dgram = Datagram2.make(I2PAppContext.getGlobalContext(), getI2PSession(), data, h);
             proto = I2PSession.PROTO_DATAGRAM2;
         } else {
@@ -174,7 +177,9 @@ class SAMDatagramSession extends SAMMessageSession {
             }
             proto = I2PSession.PROTO_DATAGRAM;
         } else if (version == 2) {
-            Hash h = SAMUtils.getDest(dest).calculateHash();
+            Hash h = ConvertToHash.getHash(dest);
+            if (h == null)
+                throw new I2PSessionException("Cannot resolve " + dest);
             dgram = Datagram2.make(I2PAppContext.getGlobalContext(), getI2PSession(), data, h);
             proto = I2PSession.PROTO_DATAGRAM2;
         } else {
