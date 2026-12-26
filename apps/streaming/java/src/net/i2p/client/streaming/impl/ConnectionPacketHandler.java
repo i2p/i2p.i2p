@@ -31,7 +31,7 @@ class ConnectionPacketHandler {
     public static final int MAX_SLOW_START_WINDOW = 64;
     
     // see tickets 1939 and 2584
-    private static final int IMMEDIATE_ACK_DELAY = 120;
+    private static final int IMMEDIATE_ACK_DELAY = 90;
 
     public ConnectionPacketHandler(I2PAppContext context) {
         _context = context;
