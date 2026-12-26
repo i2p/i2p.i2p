@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 import java.util.Properties;
 
 import net.i2p.I2PAppContext;
@@ -195,7 +196,16 @@ abstract class SAMMessageSession implements SAMMessageSess {
                                         boolean sendLeaseSet, int sendTags,
                                         int tagThreshold, int expiration)
                                         throws DataFormatException, I2PSessionException {
-	Destination d = SAMUtils.getDest(dest);
+	Destination d;
+	if (dest.length() < 516 && dest.toLowerCase(Locale.US).endsWith(".b32.i2p")) {
+	    // lookup in-session so the router will use the client tunnels to get the LS
+	    // and put the LS in the client's netdb
+	    d = lookupDest(dest, null);
+	    if (d == null)
+	        throw new DataFormatException("Lease set not found");
+	} else {
+	    d = SAMUtils.getDest(dest);
+	}
 
 	if (_log.shouldLog(Log.DEBUG)) {
 	    _log.debug("Sending " + data.length + " bytes to " + dest);
