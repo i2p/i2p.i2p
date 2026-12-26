@@ -1,6 +1,6 @@
 package org.klomp.snark.dht;
 /*
- *  GPLv2
+ *  GPLv2 or later
  */
 
 import java.util.Date;

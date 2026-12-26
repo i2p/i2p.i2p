@@ -1,6 +1,6 @@
 package org.klomp.snark.dht;
 /*
- *  From zzzot, modded and relicensed to GPLv2
+ *  From zzzot, modded and relicensed to GPLv2 or later
  */
 
 import java.io.Serializable;

@@ -1,6 +1,6 @@
 package org.klomp.snark.dht;
 /*
- *  GPLv2
+ *  GPLv2 or later
  */
 
 import net.i2p.I2PAppContext;
