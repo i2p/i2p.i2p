@@ -1,3 +1,22 @@
+2026-12-26 zzz
+ * SAM:
+   - Avoid lookup of b32s for DG2 just to get the hash
+   - Close acceptors and forwarder when subsession is closed (GH #349 #350)
+   - Don't close shared server socket when a subsession stops forwarding (GH #347 #348)
+   - Lookup b32s in-session for streams
+
+2026-12-25 zzz
+ * Eepsite: Fix jetty-ssl.xml config (GH #307)
+ * NetDB: Do not answer RI lookups except our own and floodfills when non-ff
+ * Router:
+   - Fix startup/shutdown races causing embedded/Android crashes (GH #335 #345)
+   - Kill graceful shutdown detector thread on shutdown (GH #345)
+   - Log if blocklist.txt is missing
+ * SAM: Fix sending DG2 to hostname/b32 (GH #351 #352)
+ * SSU: Ping all IPv4 peers when symmetric natted (GH #231)
+ * Streaming: Fix exception handling pong with data (GH #353 #354)
+ * Tunnels: Fix double-free of FragmentedMessage
+
 2026-12-24 zzz
  * Console: Add base-uri to CSP (GH #274)
  * Eepsite: Fix up help pages (GH #277)
