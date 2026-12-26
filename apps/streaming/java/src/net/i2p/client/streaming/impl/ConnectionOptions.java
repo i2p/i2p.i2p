@@ -370,6 +370,7 @@ class ConnectionOptions extends I2PSocketOptionsImpl {
             setRequireFullySigned(opts.getRequireFullySigned());
             setWindowSize(opts.getWindowSize());
             setResendDelay(opts.getResendDelay());
+            setSendAckDelay(opts.getSendAckDelay());
             setMaxMessageSize(opts.getMaxMessageSize());
             setMaxResends(opts.getMaxResends());
             setInactivityTimeout(opts.getInactivityTimeout());
