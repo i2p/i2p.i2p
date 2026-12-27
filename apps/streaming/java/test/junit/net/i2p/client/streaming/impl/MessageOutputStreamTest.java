@@ -45,17 +45,50 @@ public class MessageOutputStreamTest extends TestCase {
                         firstOff < 0);
     }
 
+    /**
+     *  The receiver must be called even if there's nothing to flush, or it won't send a CLOSE
+     */
+    @Test
+    public void testCloseInternalNoData() throws Exception {
+        Receiver receiver = new Receiver();
+        MessageOutputStream out = new MessageOutputStream(_context, _st2, receiver, 100, 100);
+        out.write(new byte[10]);
+        out.flush();
+        int writes = receiver.getWrites();
+        out.closeInternal();
+        assertEquals(writes + 1, receiver.getWrites());
+        assertEquals(10, receiver.getData().length);
+        // only once
+        out.closeInternal();
+        assertEquals(writes + 1, receiver.getWrites());
+    }
+
+    @Test
+    public void testCloseInternalWithData() throws Exception {
+        Receiver receiver = new Receiver();
+        // no passive flush
+        MessageOutputStream out = new MessageOutputStream(_context, _st2, receiver, 100, 60*1000);
+        out.write(new byte[10]);
+        assertEquals(0, receiver.getWrites());
+        out.closeInternal();
+        assertEquals(1, receiver.getWrites());
+        assertEquals(10, receiver.getData().length);
+    }
+
     private class Receiver implements MessageOutputStream.DataReceiver {
         private ByteArrayOutputStream _data;
+        private int _writes;
         public Receiver() {
             _data = new ByteArrayOutputStream();
         }
         public MessageOutputStream.WriteStatus writeData(byte[] buf, int off, int size) {
             _data.write(buf, off, size);
+            _writes++;
             return new DummyWriteStatus();
         }
         public boolean writeInProcess() { return false; }
         public byte[] getData() { return _data.toByteArray(); }
+        public int getWrites() { return _writes; }
     }
 
     private static class DummyWriteStatus implements MessageOutputStream.WriteStatus {        
