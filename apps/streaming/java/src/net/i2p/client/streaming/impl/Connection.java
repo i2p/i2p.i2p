@@ -1121,6 +1121,15 @@ class Connection {
            _isChoked = on;
            if (_log.shouldWarn())
                _log.warn("Choked changed to " + on + " on " + this);
+        } else if (!on) {
+            return;
+        }
+        // The far end is alive but has no room, so the resends up to now
+        // must not count toward the max, or we will disconnect.
+        synchronized (_outboundPackets) {
+            for (PacketLocal packet : _outboundPackets.values()) {
+                packet.limitSends();
+            }
         }
         if (on) {
             congestionOccurred();

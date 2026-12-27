@@ -95,6 +95,16 @@ class PacketLocal extends Packet implements MessageOutputStream.WriteStatus {
         _numSends.incrementAndGet();
         _lastSend = _context.clock().now();
     }
+
+    /**
+     *  Start over with the count of resends, as the far end choked or unchoked us.
+     *  It will still be counted as resent.
+     *  @since 0.9.72
+     */
+    void limitSends() {
+        if (_numSends.get() > 2)
+            _numSends.set(2);
+    }
     
     private void cancelResend() {
         // fast restransmits are sent immediately and we don't keep a reference,
