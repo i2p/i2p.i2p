@@ -469,7 +469,8 @@ class MessageOutputStream extends OutputStream {
 
         synchronized (_dataLock) {
             // flush any data, but don't wait for it
-            if (_valid > 0 && shouldFlush)
+            // Do this even if there's no data, or the CLOSE may never be sent
+            if (shouldFlush)
                 _dataReceiver.writeData(_buf, 0, _valid);
             _written += _valid;
             _valid = 0;
