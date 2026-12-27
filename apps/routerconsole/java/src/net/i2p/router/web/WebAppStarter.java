@@ -351,11 +351,21 @@ public class WebAppStarter {
             return null;
         String path = '/'+ appName;
         for (Handler h : handlers) {
-            if (!(h instanceof ContextHandler))
-                continue;
-            ContextHandler ch = (ContextHandler) h;
-            if (path.equals(ch.getContextPath()))
-                return ch;
+            if (h instanceof ContextHandler) {
+                // old style, some plugins
+                ContextHandler ch = (ContextHandler) h;
+                if (path.equals(ch.getContextPath()))
+                    return ch;
+            } else if (h instanceof Handler.Wrapper) {
+                // new style, SecurityHandler.PathMapped
+                Handler.Wrapper hw = (Handler.Wrapper) h;
+                Handler h2 = hw.getHandler();
+                if (h2 != null && h2 instanceof ContextHandler) {
+                    ContextHandler ch = (ContextHandler) h2;
+                    if (path.equals(ch.getContextPath()))
+                        return ch;
+                }
+            }
         }
         return null;
     }
