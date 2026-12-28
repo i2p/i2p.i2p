@@ -422,11 +422,10 @@ class Connection {
                 } else if (packet.isFlagSet(Packet.FLAG_CLOSE) ||
                     _unchokesToSend.decrementAndGet() > 0 ||
                     // the other end has no idea what our window size is, so
-                    // help him out by requesting acks below the 1/3 point,
-                    // if remaining < 3, and every 8 minimum.
+                    // help him out by requesting acks below the 1/5 point,
+                    // or if remaining < 3
                     (remaining < 3) ||
-                    (remaining < (windowSize + 2) / 3) /* ||
-                    (packet.getSequenceNum() % 8 == 0) */ ) {
+                    (remaining < (windowSize + 4) / 5)) {
                     packet.setOptionalDelay(0);
                     packet.setFlag(Packet.FLAG_DELAY_REQUESTED);
                     //if (_log.shouldLog(Log.DEBUG))
