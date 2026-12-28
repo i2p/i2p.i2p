@@ -94,6 +94,7 @@ class ConnectionPacketHandler {
             // If we are fully closed, will handle that in the canAccept test below
         }
 
+        ConnectionOptions options = con.getOptions();
         if (packet.isFlagSet(Packet.FLAG_MAX_PACKET_SIZE_INCLUDED)) {
             // inbound SYN handled in ConnectionManager.receiveConnection()
             if (!(con.isInbound() && packet.isFlagSet(Packet.FLAG_SYNCHRONIZE))) {
@@ -102,21 +103,21 @@ class ConnectionPacketHandler {
                     // log.error? connection reset?
                     size = ConnectionOptions.MIN_MESSAGE_SIZE;
                 }
-                int mtu = con.getOptions().getMaxMessageSize();
+                int mtu = options.getMaxMessageSize();
                 if (size < mtu) {
                     if (_log.shouldInfo())
                         _log.info("Reducing MTU to " + size 
                                   + " from " + mtu);
-                    con.getOptions().setMaxMessageSize(size);
+                    options.setMaxMessageSize(size);
                     con.getOutputStream().setBufferSize(size);
-                } else if (size > con.getOptions().getMaxInitialMessageSize()) {
+                } else if (size > options.getMaxInitialMessageSize()) {
                     if (size > mtu)
                         size = mtu;
                     if (_log.shouldInfo())
                         _log.info("Increasing MTU to " + size 
-                                  + " from " + con.getOptions().getMaxInitialMessageSize());
+                                  + " from " + options.getMaxInitialMessageSize());
                     if (size != mtu)
-                        con.getOptions().setMaxMessageSize(size);
+                        options.setMaxMessageSize(size);
                     con.getOutputStream().setBufferSize(size);
                 }
             }
@@ -124,11 +125,11 @@ class ConnectionPacketHandler {
             // SYN ACK w/o MAX_PACKET_SIZE?
             // specs not clear if this is allowed
             final int size = ConnectionOptions.DEFAULT_MAX_MESSAGE_SIZE;
-            if (size < con.getOptions().getMaxMessageSize()) {
+            if (size < options.getMaxMessageSize()) {
                 if (_log.shouldInfo())
                     _log.info("SYN ACK w/o MTU, Reducing MTU to " + size 
-                              + " from " + con.getOptions().getMaxMessageSize());
-                con.getOptions().setMaxMessageSize(size);
+                              + " from " + options.getMaxMessageSize());
+                options.setMaxMessageSize(size);
                 con.getOutputStream().setBufferSize(size);
             }
         }
@@ -235,13 +236,13 @@ class ConnectionPacketHandler {
                 // can go, however if it goes too fast then we start choking which causes
                 // frequent stalls anyway.
                 // see tickets 1939 and 2584
-                con.setNextSendTime(_context.clock().now() + Math.min(IMMEDIATE_ACK_DELAY, con.getOptions().getRTT() / 8));
+                con.setNextSendTime(_context.clock().now() + Math.min(IMMEDIATE_ACK_DELAY, options.getRTT() / 16));
             } else {
                 int delay;
                 if (delayReq) // delayed ACK requested
                     delay = packet.getOptionalDelay();
                 else
-                    delay = con.getOptions().getSendAckDelay();
+                    delay = Math.min(options.getRTT() / 8, options.getSendAckDelay());
                 con.setNextSendTime(delay + _context.clock().now());
                 if (_log.shouldLog(Log.DEBUG))
                     _log.debug("Scheduling ack in " + delay + "ms for received packet " + packet);
@@ -254,7 +255,7 @@ class ConnectionPacketHandler {
                 // take note of congestion
                 
                 final long now = _context.clock().now();
-                final int ackDelay = con.getOptions().getSendAckDelay();
+                final int ackDelay = options.getSendAckDelay();
                 final long lastSendTime = con.getLastSendTime();
                 
                 if (_log.shouldLog(Log.INFO))
@@ -264,7 +265,7 @@ class ConnectionPacketHandler {
                 // If this is longer than his RTO, he will always retransmit, and
                 // will be stuck at a window size of 1 forever. So we take the minimum
                 // of the ackDelay and half our estimated RTT to be sure.
-                final long nextSendTime = lastSendTime + Math.min(ackDelay, con.getOptions().getRTT() / 2);
+                final long nextSendTime = lastSendTime + Math.min(ackDelay, options.getRTT() / 2);
                 if (nextSendTime <= now) {
                     if (_log.shouldLog(Log.INFO)) 
                         _log.info("immediate ack");
