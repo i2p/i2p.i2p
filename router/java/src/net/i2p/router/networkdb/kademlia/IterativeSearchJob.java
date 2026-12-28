@@ -441,6 +441,15 @@ public class IterativeSearchJob extends FloodSearchJob {
                 return;
             }
 
+            if (!isDirect && ri == null && _fromLocalDest != null && _isLease) {
+                // If we don't have RI, we can't encrypt the DLM, so skip this peer
+                // as an unencrypted LS DLM through client tunnels exposes too much
+                failed(peer, false);
+                if (_log.shouldWarn())
+                    _log.warn(getJobId() + ": not sending unencrypted LS lookup to unknown " + peer);
+                return;
+            }
+
             // As explained above, it's hard to keep the key itself out of the ff list,
             // so let's just skip it for now if the outbound tunnel is zero-hop.
             // Yes, that means we aren't doing double-lookup for a floodfill
