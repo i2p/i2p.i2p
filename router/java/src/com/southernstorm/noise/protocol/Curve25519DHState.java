@@ -49,7 +49,6 @@ class Curve25519DHState implements DHState, Cloneable {
 	{
 		publicKey = new byte [32];
 		privateKey = new byte [32];
-		mode = 0;
 		_xdh = xdh;
 	}
 
@@ -217,6 +216,8 @@ class Curve25519DHState implements DHState, Cloneable {
 		System.arraycopy(dh.privateKey, 0, privateKey, 0, 32);
 		System.arraycopy(dh.publicKey, 0, publicKey, 0, 32);
 		mode = dh.mode;
+		if (dh.encodedPublicKey != null)
+			encodedPublicKey = Arrays.copyOf(dh.encodedPublicKey, dh.encodedPublicKey.length);
 	}
 
 	/**
@@ -224,7 +225,9 @@ class Curve25519DHState implements DHState, Cloneable {
 	 *  @since 0.9.44
 	 */
 	@Override
-	public Curve25519DHState clone() throws CloneNotSupportedException {
-		return (Curve25519DHState) super.clone();
+	public Curve25519DHState clone() {
+		Curve25519DHState rv = new Curve25519DHState(_xdh);
+		rv.copyFrom(this);
+		return rv;
 	}
 }

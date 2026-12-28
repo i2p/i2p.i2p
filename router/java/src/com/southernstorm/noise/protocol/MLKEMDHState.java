@@ -88,7 +88,19 @@ class MLKEMDHState implements DHState, Cloneable {
 		}
 		publicKey = new byte [type.getPubkeyLen()];
 		privateKey = isAlice ? new byte [type.getPrivkeyLen()] : null;
-		mode = 0;
+		_hdh = hdh;
+	}
+
+	/**
+	 *  Clone constructor
+	 *
+	 *  @since 0.9.72
+	 */
+	private MLKEMDHState(boolean isAlice, EncType typ, KeyFactory hdh)
+	{
+		type = typ;
+		publicKey = new byte [type.getPubkeyLen()];
+		privateKey = isAlice ? new byte [type.getPrivkeyLen()] : null;
 		_hdh = hdh;
 	}
 
@@ -266,10 +278,9 @@ class MLKEMDHState implements DHState, Cloneable {
 		if (other == this)
 			return;
 		MLKEMDHState dh = (MLKEMDHState)other;
-                if (dh.privateKey != null)
+		if (dh.privateKey != null)
 			System.arraycopy(dh.privateKey, 0, privateKey, 0, type.getPrivkeyLen());
-                if (dh.publicKey != null)
-			System.arraycopy(dh.publicKey, 0, publicKey, 0, type.getPubkeyLen());
+		System.arraycopy(dh.publicKey, 0, publicKey, 0, type.getPubkeyLen());
 		mode = dh.mode;
 	}
 
@@ -277,7 +288,9 @@ class MLKEMDHState implements DHState, Cloneable {
 	 *  I2P
 	 */
 	@Override
-	public MLKEMDHState clone() throws CloneNotSupportedException {
-		return (MLKEMDHState) super.clone();
+	public MLKEMDHState clone() {
+		MLKEMDHState rv = new MLKEMDHState(privateKey != null, type, _hdh);
+		rv.copyFrom(this);
+		return rv;
 	}
 }

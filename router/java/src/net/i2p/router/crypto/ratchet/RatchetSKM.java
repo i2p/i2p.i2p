@@ -330,7 +330,7 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                     if (!pending.isEmpty()) {
                         for (OutboundSession sess : pending) {
                             sess.clear();
-                            //sess.getHandshakeState().destroy();
+                            sess.getHandshakeState().destroy();
                         }
                     }
                 } else {
@@ -1126,12 +1126,9 @@ public class RatchetSKM extends SessionKeyManager implements SessionTagListener 
                         _NScallback = null;
                     }
                 }
-                // We can't destroy the original state, as more NSRs may come in
-                // on different pending sessions
-                //_state.destroy();
+                _state.destroy();
             }
-            // ditto
-            //state.destroy();
+            state.destroy();
         }
 
         /**
