@@ -323,29 +323,46 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
             String caps = addr.getOption(UDPAddress.PROP_CAPACITY);
             if (caps == null)
                 caps = "";
+            boolean colon = host.indexOf(':') >= 0;
+            boolean dot = host.indexOf('.') >= 0;
+            if (colon && dot) {
+                // i2pd <= 0.9.64 ::ffff:x.x.x.x
+                continue;
+            }
             if (isIPv6) {
-                if (!host.contains(":") && !caps.contains(TransportImpl.CAP_IPV6))
+                if (!colon && !caps.contains(TransportImpl.CAP_IPV6))
                     continue;
             } else {
-                if (!host.contains(".") && !caps.contains(TransportImpl.CAP_IPV4))
+                if (!dot && !caps.contains(TransportImpl.CAP_IPV4))
                     continue;
             }
-            ra = addr;
-            byte[] infoIP = ra.getIP();
-            if (infoIP != null && infoIP.length == _aliceIP.length) {
+            byte[] infoIP = addr.getIP();
+            if (infoIP == null) {
+                ra = addr;
+                mismatchMessage = null;
+                break;
+            } else if (infoIP.length == _aliceIP.length) {
                 if (isIPv6) {
                     if ((((int) infoIP[0]) & 0xfe) == 0x02)
                         continue; // ygg
-                    if (DataHelper.eq(_aliceIP, 0, infoIP, 0, 8))
-                        continue;
+                    if (DataHelper.eq(_aliceIP, 0, infoIP, 0, 8)) {
+                        ra = addr;
+                        mismatchMessage = null;
+                        break;
+                    }
                 } else {
-                    if (DataHelper.eq(_aliceIP, infoIP))
-                        continue;
+                    if (DataHelper.eq(_aliceIP, infoIP)) {
+                        ra = addr;
+                        mismatchMessage = null;
+                        break;
+                    }
                 }
                 // We will ban and throw below after checking signature
+                // unless we find a better address, keep looping
+                ra = addr;
                 mismatchMessage = "IP mismatch actual IP " + Addresses.toString(_aliceIP) + " in RI: ";
             }
-            break;
+            // keep looking for correct address
         }
 
         if (ra == null)
@@ -454,7 +471,7 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
         } else {
             // if too small, give up now
             if (mtu < PeerState2.MIN_MTU)
-                throw new RIException("MTU too small " + mtu, REASON_OPTIONS);
+                throw new RIException("MTU too small " + mtu + " from " + Addresses.toString(_aliceIP) + '\n' + ri, REASON_OPTIONS);
             if (ra.getTransportStyle().equals(UDPTransport.STYLE2)) {
                 mtu = Math.min(Math.max(mtu, PeerState2.MIN_MTU), PeerState2.MAX_MTU);
             } else {

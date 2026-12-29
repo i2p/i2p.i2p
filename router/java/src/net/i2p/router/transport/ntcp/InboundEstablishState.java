@@ -33,6 +33,7 @@ import net.i2p.data.router.RouterInfo;
 import net.i2p.router.Router;
 import net.i2p.router.RouterContext;
 import net.i2p.router.networkdb.kademlia.FloodfillNetworkDatabaseFacade;
+import net.i2p.router.transport.TransportImpl;
 import static net.i2p.router.transport.ntcp.OutboundNTCP2State.*;
 import net.i2p.util.Addresses;
 import net.i2p.util.ByteArrayStream;
@@ -737,19 +738,46 @@ class InboundEstablishState extends EstablishBase implements NTCP2Payload.Payloa
                 (!v.equals(NTCPTransport.NTCP2_VERSION) && !v.startsWith(NTCPTransport.NTCP2_VERSION_ALT))) {
                  continue;
             }
+            String host = addr.getHost();
+            if (host == null)
+                host = "";
+            String caps = addr.getOption("caps");
+            if (caps == null)
+                caps = "";
+            boolean colon = host.indexOf(':') >= 0;
+            boolean dot = host.indexOf('.') >= 0;
+            if (colon && dot) {
+                // i2pd <= 0.9.64 ::ffff:x.x.x.x
+                continue;
+            }
+            boolean isIPv6 = realIP != null && realIP.length == 16;
+            if (isIPv6) {
+                if (!colon && !caps.contains(TransportImpl.CAP_IPV6))
+                    continue;
+            } else {
+                if (!dot && !caps.contains(TransportImpl.CAP_IPV4))
+                    continue;
+            }
             if (s == null)
                 s = addr.getOption("s");
             if (realIP != null) {
                 byte[] infoIP = addr.getIP();
-                if (infoIP != null && infoIP.length == realIP.length) {
+                if (infoIP == null) {
+                    mismatchMessage = null;
+                    break;
+                } else if (infoIP.length == realIP.length) {
                     if (infoIP.length == 16) {
                         if ((((int) infoIP[0]) & 0xfe) == 0x02)
                             continue; // ygg
-                        if (DataHelper.eq(realIP, 0, infoIP, 0, 8))
-                            continue;
+                        if (DataHelper.eq(realIP, 0, infoIP, 0, 8)) {
+                            mismatchMessage = null;
+                            break;
+                        }
                     } else {
-                        if (DataHelper.eq(realIP, infoIP))
-                            continue;
+                        if (DataHelper.eq(realIP, infoIP)) {
+                            mismatchMessage = null;
+                            break;
+                        }
                     }
                     // We will ban and throw below after checking s
                     mismatchMessage = "IP mismatch actual IP " + Addresses.toString(realIP) + " in RI: ";
