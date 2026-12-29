@@ -321,7 +321,7 @@ class OutboundEstablishState {
      */
     public long getConfirmedSentTime() { return _confirmedSentTime; }
 
-    /** note that we just sent the SessionRequest packet */
+    /** note that we just sent a TokenRequest or SessionRequest packet */
     public synchronized void requestSent() {
         _lastSend = _context.clock().now();
         long delay;

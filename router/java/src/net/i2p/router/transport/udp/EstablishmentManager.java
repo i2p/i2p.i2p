@@ -1935,9 +1935,8 @@ class EstablishmentManager {
                     //if (_log.shouldLog(Log.DEBUG))
                     //    _log.debug("Removing completely confirmed inbound state");
                     break;
-                } else if (cur.getLifetime(now) > MAX_IB_ESTABLISH_TIME ||
-                           (istate == IB_STATE_RETRY_SENT &&           // limit time to get sess. req after retry
-                            cur.getLifetime(now) >= 5 * InboundEstablishState.RETRANSMIT_DELAY)) {
+                } else if (cur.getLifetime(now) > MAX_IB_ESTABLISH_TIME) {
+                    // same limit for everything, even retry sent, the retry may have been lost
                     // took too long
                     iter.remove();
                     inboundState = cur;

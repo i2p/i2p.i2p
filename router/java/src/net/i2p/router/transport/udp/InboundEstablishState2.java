@@ -703,19 +703,17 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
             throw new IllegalStateException("Bad state for Retry Sent: " + _currentState);
         _lastSend = _context.clock().now();
         if (_currentState == InboundState.IB_STATE_RETRY_SENT) {
-            // We received a retransmtted token request and resent the retry.
-            // Won't really be retransmitted, they have 5 sec to respond
-            // ensure we expire before retransmitting
-            _nextSend = _establishBegin + (5 * RETRANSMIT_DELAY);
+            // We received a retransmtted token request or session request with bad token,
+            // and resent the retry.
+            // Send again in 5 sec.
+            _nextSend = _lastSend + (5 * RETRANSMIT_DELAY);
             if (_log.shouldWarn())
                 _log.warn("Retransmit retry on " + this);
         } else {
+            // First one sent.
+            // Send again in 2 sec.
             _currentState = InboundState.IB_STATE_RETRY_SENT;
-            // Won't really be retransmitted, they have 5 sec to respond or
-            // EstablishmentManager.handleInbound() will fail the connection
-            // Alice will retransmit at 1 and 3 seconds, so wait 5
-            // We're not going to wait for the 3rd retx at 7 seconds.
-            _nextSend = _lastSend + (5 * RETRANSMIT_DELAY);
+            _nextSend = _lastSend + (2 * RETRANSMIT_DELAY);
         }
     }
 
@@ -779,8 +777,13 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
         long token = DataHelper.fromLong8(data, off + 24);
         if (token != _token) {
             // most likely a retransmitted session request with the old invalid token
-            // TODO should we retransmit retry in this case?
-            throw new GeneralSecurityException("Token mismatch: expected: " + _token + " got: " + token);
+            if (_log.shouldWarn())
+                _log.warn("Got retx session request with bad token on: " + this);
+            // Est. mgr will resend retry and call retryPacketSent()
+            long now = _context.clock().now();
+            // rate limit
+            _nextSend = Math.max(now, _lastSend + 750);
+            return;
         }
         _handshakeState.start();
         int overhead = LONG_HEADER_SIZE + KEY_LEN + MAC_LEN;
