@@ -116,6 +116,7 @@ class BuildExecutor implements Runnable {
     public synchronized void shutdown() {
         _isRunning = false;
         restart();
+        repoll();
     }
 
     private int allowed() {
@@ -339,7 +340,9 @@ class BuildExecutor implements Runnable {
         while (_isRunning && !_manager.isShutdown()){
             //loopBegin = System.currentTimeMillis();
             try {
-                _repoll = false; // resets repoll to false unless there are inbound requeusts pending
+                synchronized (_currentlyBuilding) {
+                    _repoll = false;
+                }
                 _manager.listPools(pools);
                 for (int i = 0; i < pools.size(); i++) {
                     TunnelPool pool = pools.get(i);
@@ -581,9 +584,8 @@ class BuildExecutor implements Runnable {
         long now = _context.clock().now();
         long buildTime = now + 10*60*1000 - cfg.getExpiration();
         if (buildTime > 250) {
-            synchronized (_currentlyBuilding) { 
-                _currentlyBuilding.notifyAll();
-            }
+            // Remember the completion if it arrives before run2() enters wait.
+            repoll();
         } else {
             if (cfg.getLength() > 1 && _log.shouldLog(Log.INFO))
                 _log.info("Build complete really fast (" + buildTime + " ms) for tunnel: " + cfg);
