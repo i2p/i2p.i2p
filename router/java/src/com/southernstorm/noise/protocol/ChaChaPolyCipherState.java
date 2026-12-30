@@ -64,7 +64,9 @@ public class ChaChaPolyCipherState implements CipherState {
 	 * @since 0.9.44
 	 */
 	protected ChaChaPolyCipherState(ChaChaPolyCipherState o) throws CloneNotSupportedException {
-		poly = o.poly.clone();
+		// poly has no useful state between calls locked on HandshakeState
+		// all fields are just buffers
+		poly = new Poly1305();
 		input = Arrays.copyOf(o.input, o.input.length);
 		output = Arrays.copyOf(o.output, o.output.length);
 		polyKey = Arrays.copyOf(o.polyKey, o.polyKey.length);
