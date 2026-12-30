@@ -11,7 +11,7 @@
 - Do not introduce unnecessary tests
 - Do not implement tests which incur a maintenance cost
 - If tests are necessary, introduce them in a separate PR referencing the implementation PR.
-- Do not introduce new testing frameworks or write scripts designed solely to run test's
+- Do not introduce new testing frameworks or write scripts designed solely to run tests
 - Do not submit PRs for logging changes only
 - Do not submit PRs with binary jars in them
 - Do not submit PRs for CI issues, if necessary file an issue instead
