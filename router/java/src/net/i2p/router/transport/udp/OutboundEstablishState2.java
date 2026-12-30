@@ -568,6 +568,9 @@ class OutboundEstablishState2 extends OutboundEstablishState implements SSU2Payl
                     throw new GeneralSecurityException("Token mismatch: expected: " + _token + " got: " + token);
                 }
                 _token = token;
+                // we must reset key2 because we are sending a different SessionRequest,
+                // so requestSent() will recreate it
+                _rcvHeaderEncryptKey2 = null;
             }
         }
         int version = data[off + VERSION_OFFSET] & 0xff;
@@ -760,6 +763,7 @@ class OutboundEstablishState2 extends OutboundEstablishState implements SSU2Payl
                 _nextSend = _lastSend + RETRANSMIT_DELAY;
             }
         }
+        // handshake state will null out if we got a retry
         if (_rcvHeaderEncryptKey2 == null)
             _rcvHeaderEncryptKey2 = SSU2Util.hkdf(_context, _handshakeState.getChainingKey(), "SessCreateHeader");
         if (old == OutboundState.OB_STATE_RETRY_RECEIVED)
