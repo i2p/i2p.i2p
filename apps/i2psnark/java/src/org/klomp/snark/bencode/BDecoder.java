@@ -24,13 +24,16 @@ import java.io.EOFException;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import net.i2p.data.DataHelper;
+
+import org.klomp.snark.Storage;
 
 /**
  * Decodes a bencoded stream to <code>BEValue</code>s.
@@ -46,6 +49,13 @@ import java.util.Map;
  */
 public class BDecoder
 {
+  // 4 TB
+  private static final long MAX_NUMBER = Storage.MAX_TOTAL_SIZE;
+  // 13 digits
+  private static final int MAX_NUMBER_LENGTH = Long.valueOf(MAX_NUMBER).toString().length();
+  // 1280 KB
+  private static final int MAX_BYTE_STRING_LENGTH = Storage.MAX_PIECES * 20;
+
   // The InputStream to BDecode.
   private final InputStream in;
 
@@ -106,6 +116,8 @@ public class BDecoder
    * bencoded value or the stream isn't a bencoded stream at all.
    * @throws IOException when somthing bad happens with the stream
    * to read from.
+   *
+   * @return null on EOF
    * @throws StackOverflowError
    */
   public static BEValue bdecode(InputStream in) throws IOException, Throwable
@@ -155,6 +167,7 @@ public class BDecoder
    * has ended or bdecodes the rest of the stream and returns the
    * appropriate BEValue encoded object.
    *
+   * @return null on EOF
    * @throws StackOverflowError
    */
   public BEValue bdecode() throws IOException, Throwable
@@ -194,8 +207,9 @@ public class BDecoder
     int i = c - '0';
     while (i >= 0 && i <= 9)
       {
-        // XXX - This can overflow!
         num = num*10 + i;
+        if (num > MAX_BYTE_STRING_LENGTH)
+          throw new InvalidBEncodingException("Byte string length exceeds maximum");
         c = read();
         i = c - '0';
       }
@@ -204,6 +218,8 @@ public class BDecoder
       throw new InvalidBEncodingException("Colon expected, not '"
                                           + (char)c + "'");
 
+    if (num > in.available())
+        throw new EOFException();
     return new BEValue(read(num));
   }
 
@@ -231,8 +247,7 @@ public class BDecoder
                                               + " not '" + (char)c + "'");
       }
 
-    // XXX - We don't support more the 255 char big integers
-    StringBuilder chars = new StringBuilder(16);
+    StringBuilder chars = new StringBuilder(MAX_NUMBER_LENGTH);
 
     if (c == '-')
       {
@@ -248,6 +263,8 @@ public class BDecoder
     c = read();
     while(c >= '0' && c <= '9')
       {
+        if (chars.length() >= MAX_NUMBER_LENGTH)
+            throw new InvalidBEncodingException("Too many digits");
         chars.append((char)c);
         c = read();
       }
@@ -259,14 +276,14 @@ public class BDecoder
     int len = s.length();
     // save a little space if we're sure it will fit
     Number num;
-    if (len < 10)
+    if (len < 10) {
         num = Integer.valueOf(s);
-    else if (len < 19)
-        num = Long.valueOf(s);
-    else if (len > 256)
-        throw new InvalidBEncodingException("Too many digits: " + len);
-    else
-        num = new BigInteger(s);
+    } else {
+        long l = Long.parseLong(s);
+        if (l > MAX_NUMBER)
+            throw new InvalidBEncodingException("Number too big");
+        num = Long.valueOf(l);
+    }
     return new BEValue(num);
   }
 
@@ -289,7 +306,10 @@ public class BDecoder
     c = getNextIndicator();
     while (c != 'e')
       {
-        result.add(bdecode());
+        BEValue bev = bdecode();
+        if (bev == null)
+            throw new EOFException();
+        result.add(bev);
         c = getNextIndicator();
       }
     indicator = 0;
@@ -318,8 +338,11 @@ public class BDecoder
     c = getNextIndicator();
     while (c != 'e')
       {
+        BEValue value = bdecode();
+        if (value == null)
+            throw new EOFException();
         // Dictionary keys are always strings.
-        String key = bdecode().getString();
+        String key = value.getString();
 
         // XXX ugly hack
         // This will not screw up if an info map contains an info map,
@@ -330,7 +353,9 @@ public class BDecoder
           in_special_map = true;
         }
 
-        BEValue value = bdecode();
+        value = bdecode();
+        if (value == null)
+            throw new EOFException();
         BEValue old = result.put(key, value);
         if (old != null)
             throw new InvalidBEncodingException("Duplicate key " + key + " in dictionary");
@@ -370,16 +395,7 @@ public class BDecoder
   private byte[] read(int length) throws IOException
   {
     byte[] result = new byte[length];
-    
-    int read = 0;
-    while (read < length)
-      {
-        int i = in.read(result, read, length - read);
-        if (i == -1)
-          throw new EOFException();
-        read += i;
-      }
-
+    DataHelper.read(in, result);
     if (in_special_map) sha_digest.update(result, 0, length);
     return result;
   }
