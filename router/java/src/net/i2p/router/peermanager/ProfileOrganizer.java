@@ -805,12 +805,6 @@ public class ProfileOrganizer {
             return;
         long start = System.currentTimeMillis();
         try {
-            Set<PeerProfile> allPeers = _strictCapacityOrder; //new HashSet(_failingPeers.size() + _notFailingPeers.size() + _highCapacityPeers.size() + _fastPeers.size());
-            //allPeers.addAll(_failingPeers.values());
-            //allPeers.addAll(_notFailingPeers.values());
-            //allPeers.addAll(_highCapacityPeers.values());
-            //allPeers.addAll(_fastPeers.values());
-
             Set<PeerProfile> reordered = new TreeSet<PeerProfile>(_comp);
             long sortStart = System.currentTimeMillis();
             for (Iterator<PeerProfile> iter = _strictCapacityOrder.iterator(); iter.hasNext(); ) {
@@ -828,7 +822,7 @@ public class ProfileOrganizer {
             _strictCapacityOrder = reordered;
 
             long thresholdStart = System.currentTimeMillis();
-            locked_calculateThresholds(allPeers);
+            locked_calculateThresholds(_strictCapacityOrder);
             thresholdTime = System.currentTimeMillis()-thresholdStart;
 
             _fastPeers.clear();
