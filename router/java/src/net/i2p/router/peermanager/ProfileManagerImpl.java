@@ -240,14 +240,14 @@ public class ProfileManagerImpl implements ProfileManager {
      * Note that the peer was unable to reply to a db lookup - either with data or with
      * a lookupReply redirecting the user elsewhere
      *
-     * This will force creation of DB stats
+     * This will not force creation of DB stats
      * Non-blocking. Will not update the profile if we can't get the lock.
      */
     public void dbLookupFailed(Hash peer) {
         PeerProfile data = getProfileIfExistsNonblocking(peer);
         if (data == null) return;
         if (!data.getIsExpandedDB())
-            data.expandDBProfile();
+            return;
         DBHistory hist = data.getDBHistory();
         hist.lookupFailed();
     }
@@ -259,6 +259,7 @@ public class ProfileManagerImpl implements ProfileManager {
      * routers that were invalid in some way, and the duplicate number of routers that we explicitly
      * asked them not to send us, but they did anyway
      *
+     * This will not force creation of DB stats
      * Non-blocking. Will not update the profile if we can't get the lock.
      */
     public void dbLookupReply(Hash peer, int newPeers, int oldPeers, int invalid, int duplicate, long responseTimeMs) {
@@ -268,7 +269,8 @@ public class ProfileManagerImpl implements ProfileManager {
         if (!data.getIsExpandedDB())
             return;
         data.getDbResponseTime().addData(responseTimeMs, responseTimeMs);
-        data.getDbIntroduction().addData(newPeers, responseTimeMs);
+        if (newPeers > 0)
+            data.getDbIntroduction().addData(newPeers, responseTimeMs);
         DBHistory hist = data.getDBHistory();
         hist.lookupReply(newPeers, oldPeers, invalid, duplicate);
     }
