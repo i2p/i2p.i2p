@@ -581,13 +581,13 @@
               }
               if (editBean.isSigTypeAvailable(2)) {
 %>
-                    <option title="<%=intl._t("Legacy option (deprecated), provided for backward compatibility")%>" value="2" <%=(currentSigType==2 ? " selected=\"selected\"" : disabled)%> >
+                    <option value="2" <%=(currentSigType==2 ? " selected=\"selected\"" : disabled)%> >
                     ECDSA-P384</option>
 <%
               }
               if (editBean.isSigTypeAvailable(3)) {
 %>
-                    <option title="<%=intl._t("Legacy option (deprecated), provided for backward compatibility")%>" value="3" <%=(currentSigType==3 ? " selected=\"selected\"" : disabled)%> >
+                    <option value="3" <%=(currentSigType==3 ? " selected=\"selected\"" : disabled)%> >
                     ECDSA-P521</option>
 <%
               }
