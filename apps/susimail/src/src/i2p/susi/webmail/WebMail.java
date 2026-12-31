@@ -1813,6 +1813,7 @@ public class WebMail extends HttpServlet
 	private static void processDraftAttachmentLink(SessionObject sessionObject,
 	                                               RequestWrapper request, HttpServletResponse response)
 	{
+		setNoCacheHeaders(response);
 		String str = request.getParameter(DRAFT_ATTACHMENT);
 		if (str != null) {
 			InputStream in = null;
@@ -1826,7 +1827,6 @@ public class WebMail extends HttpServlet
 							if (ct != null)
 								response.setContentType(ct);
 							response.setContentLength((int) att.getSize());
-							response.setHeader("Cache-Control", "public, max-age=3600");
 							in = att.getData();
 							out = response.getOutputStream();
 							DataHelper.copy(in, out);
@@ -2283,6 +2283,7 @@ public class WebMail extends HttpServlet
 		boolean isMobile = (forceMobileConsole || isMobile(httpRequest.getHeader("User-Agent")));
 
 		httpRequest.setCharacterEncoding("UTF-8");
+		setNoCacheHeaders(response);
 		response.setHeader("X-Frame-Options", "SAMEORIGIN");
 		// very strict CSP for HTML emails in iframes
 		if (httpRequest.getParameter(RAW_ATTACHMENT) != null ||
@@ -2362,6 +2363,8 @@ public class WebMail extends HttpServlet
 			// This calls processLogout() which processes the logout button and invalidates sessionobject
 			State oldstate = state;
 			state = processStateChangeButtons(sessionObject, request, isPOST, state);
+			if (oldstate == State.AUTH && sessionObject.mailbox != null)
+				httpRequest.changeSessionId();
 			if (oldstate != State.AUTH && state == State.AUTH) {
 				if (_log.shouldDebug())
 					 _log.debug("OLD state is " + oldstate + " NEW state is AUTH, session invalidated");
@@ -2596,8 +2599,6 @@ public class WebMail extends HttpServlet
 				}
 			}
 
-			response.setHeader("Pragma", "no-cache");
-			response.setHeader("Cache-Control","no-cache");
 
 			//// Begin output
 
@@ -2930,6 +2931,7 @@ public class WebMail extends HttpServlet
 	private static boolean sendAttachment(SessionObject sessionObject, MailPart part,
 						 HttpServletResponse response, boolean isRaw)
 	{
+		setNoCacheHeaders(response);
 		boolean shown = false;
 		if(part != null) {
 			Log log = sessionObject.log;
@@ -2949,7 +2951,6 @@ public class WebMail extends HttpServlet
 				name2 = "attachment";
 				name3 = name2;
 			}
-			response.setHeader("Cache-Control", "public, max-age=604800");
 			if (isRaw) {
 				OutputStream out = null;
 				try {
@@ -3021,6 +3022,7 @@ public class WebMail extends HttpServlet
 	private static boolean sendMailSaveAs(SessionObject sessionObject, Mail mail,
 						 HttpServletResponse response)
 	{
+		setNoCacheHeaders(response);
 		Buffer content = mail.getBody();
 		if(content == null)
 			return false;
@@ -3037,7 +3039,6 @@ public class WebMail extends HttpServlet
 			long sz = mail.getSize();
 			if (sz > 0 && sz <= Integer.MAX_VALUE)
 				response.setContentLength((int) sz);
-			response.setHeader("Cache-Control", "public, max-age=604800");
 			response.addHeader("Content-Disposition", "attachment; filename=\"" + name2 + "\"; " +
 			                   "filename*=" + name3);
 			in = content.getInputStream();
@@ -4284,5 +4285,11 @@ public class WebMail extends HttpServlet
      */
     private static String[] getThemes(I2PAppContext ctx) {
         return THEMES;
+    }
+
+    private static void setNoCacheHeaders(HttpServletResponse response) {
+        response.setHeader("Cache-Control", "private, no-store, max-age=0");
+        response.setHeader("Pragma", "no-cache");
+        response.setDateHeader("Expires", 0);
     }
 }
