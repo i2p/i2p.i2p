@@ -99,7 +99,7 @@ public class ConnectChecker {
             // assume nothing if hidden
             if (at.isEmpty())
                 return false;
-            ct = getConnectMask(at);
+            ct = getConnectMask(at, true);
         }
 
         int cf;
@@ -112,7 +112,7 @@ public class ConnectChecker {
                 // assume IPv4 if hidden
                 cf = NTCP_V4 | SSU_V4;
             } else {
-                cf = getConnectMask(a);
+                cf = getConnectMask(a, false);
             }
         }
 
@@ -141,7 +141,7 @@ public class ConnectChecker {
         // assume nothing if hidden
         if (ra.isEmpty())
             return false;
-        int ct = getConnectMask(ra);
+        int ct = getConnectMask(ra, true);
         boolean rv = (ourMask & ct) != 0;
         //if (!rv && log.shouldWarn())
         //    log.warn("Cannot connect: us with mask " + ourMask + " to " + to + " with mask " + ct);
@@ -168,7 +168,7 @@ public class ConnectChecker {
         if (ra.isEmpty())
             cf = NTCP_V4 | SSU_V4;
         else
-            cf = getConnectMask(ra);
+            cf = getConnectMask(ra, false);
         boolean rv = (cf & ourMask) != 0;
         //if (!rv && log.shouldWarn())
         //    log.warn("Cannot connect: " + from + " with mask " + cf + " to us with mask " + ourMask);
@@ -201,7 +201,7 @@ public class ConnectChecker {
                 Collection<RouterAddress> at = us.getAddresses();
                 if (at.isEmpty())
                     return 0;
-                ct = getConnectMask(at);
+                ct = getConnectMask(at, true);
                 break;
 
             case IPV4_DISABLED_IPV6_OK:
@@ -262,7 +262,7 @@ public class ConnectChecker {
                             cf |= SSU2_V4;
                     }
                 } else {
-                    cf = getConnectMask(a);
+                    cf = getConnectMask(a, false);
                 }
                 break;
 
@@ -318,10 +318,12 @@ public class ConnectChecker {
 
     /**
      *  @param addrs non-empty, set your own default if empty
+     *  @param inbound true if the addresses are the target of a connection,
+     *                 false if they describe what the peer can connect out with
      *  @return bitmask of v4/v6 NTCP/SSU
      *  @since 0.9.34
      */
-    private static int getConnectMask(Collection<RouterAddress> addrs) {
+    private static int getConnectMask(Collection<RouterAddress> addrs, boolean inbound) {
         int rv = 0;
         for (RouterAddress ra : addrs) {
             String style = ra.getTransportStyle();
@@ -332,7 +334,11 @@ public class ConnectChecker {
                         rv |= NTCP_V6;
                     else
                         rv |= NTCP_V4;
-                } else {
+                } else if (!inbound) {
+                    // An NTCP2 address without a host is outbound-only.
+                    // Unlike SSU, NTCP2 has no introducers, so it cannot
+                    // accept an inbound connection. Only use the caps to
+                    // describe outbound capability.
                     String caps = ra.getOption("caps");
                     if (caps != null) {
                         if (caps.contains("4"))
