@@ -1,15 +1,14 @@
-package org.bouncycastle.pqc.crypto.mlkem;
-
+package org.bouncycastle.crypto.params;
+ 
 import java.util.Arrays;
+import javax.security.auth.Destroyable;
 
+import org.bouncycastle.crypto.kems.mlkem.MLKEMEngine;
 import org.bouncycastle.util.Util;
 
-/**
- * @deprecated use org.bouncycastle.crypto.params.MLKEMKeyPrivateKeyParameters
- */
-@Deprecated
 public class MLKEMPrivateKeyParameters
     extends MLKEMKeyParameters
+    implements Destroyable
 {
     public static final int BOTH = 0;
     public static final int SEED_ONLY = 1;
@@ -24,6 +23,8 @@ public class MLKEMPrivateKeyParameters
 
     private final int prefFormat;
 
+    private volatile boolean destroyed;
+
     public MLKEMPrivateKeyParameters(MLKEMParameters params, byte[] s, byte[] hpk, byte[] nonce, byte[] t, byte[] rho)
     {
         this(params, s, hpk, nonce, t, rho, null);
@@ -33,12 +34,12 @@ public class MLKEMPrivateKeyParameters
     {
         super(true, params);
 
-        this.s = Util.clone(s);
-        this.hpk = Util.clone(hpk);
-        this.nonce = Util.clone(nonce);
-        this.t = Util.clone(t);
-        this.rho = Util.clone(rho);
-        this.seed = Util.clone(seed);
+        this.s = cloneWithCheck(s);
+        this.hpk = cloneWithCheck(hpk);
+        this.nonce = cloneWithCheck(nonce);
+        this.t = cloneWithCheck(t);
+        this.rho = cloneWithCheck(rho);
+        this.seed = cloneWithCheck(seed);
         this.prefFormat = BOTH;
 
         validate();
@@ -53,7 +54,14 @@ public class MLKEMPrivateKeyParameters
     {
         super(true, params);
 
-        MLKEMEngine eng = params.getEngine();
+        MLKEMEngine eng = MLKEMEngine.getInstance(params);
+
+        if (encoding.length != MLKEMEngine.SeedBytes &&
+            encoding.length != eng.getIndCpaSecretKeyBytes() + eng.getIndCpaPublicKeyBytes() + 2 * MLKEMEngine.SymBytes)
+        {
+            throw new IllegalArgumentException("'encoding' has invalid length");
+        }
+
         if (encoding.length == MLKEMEngine.SeedBytes)
         {
             byte[][] keyData = eng.generateKemKeyPairInternal(
@@ -98,12 +106,12 @@ public class MLKEMPrivateKeyParameters
     {
         super(true, params.getParameters());
 
-        this.s = params.s;
-        this.t = params.t;
-        this.rho = params.rho;
-        this.hpk = params.hpk;
-        this.nonce = params.nonce;
-        this.seed = params.seed;
+        this.s = Util.clone(params.s);
+        this.t = Util.clone(params.t);
+        this.rho = Util.clone(params.rho);
+        this.hpk = Util.clone(params.hpk);
+        this.nonce = Util.clone(params.nonce);
+        this.seed = Util.clone(params.seed);
         this.prefFormat = preferredFormat;
 
         validate();
@@ -111,7 +119,7 @@ public class MLKEMPrivateKeyParameters
 
     private void validate()
     {
-        MLKEMEngine engine = getParameters().getEngine();
+        MLKEMEngine engine = MLKEMEngine.getInstance(getParameters());
         if (!engine.checkPrivateKey(getEncoded()))
         {
             throw new IllegalArgumentException("'encoding' fails hash check");
@@ -124,11 +132,19 @@ public class MLKEMPrivateKeyParameters
         return withPreferredFormat(format); 
     }
 
+    /**
+     * Return a copy of this key with the given preferred encoding format. The copy holds its own copy of the
+     * key material, so destroying either object leaves the other usable.
+     *
+     * @param format the preferred format: {@link #BOTH}, {@link #SEED_ONLY} or {@link #EXPANDED_KEY}.
+     * @return a new key object with the given preferred format.
+     * @throws IllegalStateException if this key has been destroyed, or a seed format is asked for and there is no seed.
+     */
     public MLKEMPrivateKeyParameters withPreferredFormat(int format)
     {
-        if (this.prefFormat == format)
+        if (destroyed)
         {
-            return this;
+            throw new IllegalStateException("key destroyed");
         }
 
         switch (format)
@@ -158,22 +174,22 @@ public class MLKEMPrivateKeyParameters
 
     public byte[] getEncoded()
     {
-        return Util.concatenate(new byte[][]{s, t, rho, hpk, nonce});
+        return cloneWithCheck(Util.concatenate(new byte[][]{s, t, rho, hpk, nonce}));
     }
 
     public byte[] getHPK()
     {
-        return Util.clone(hpk);
+        return cloneWithCheck(hpk);
     }
 
     public byte[] getNonce()
     {
-        return Util.clone(nonce);
+        return cloneWithCheck(nonce);
     }
 
     public byte[] getPublicKey()
     {
-        return MLKEMPublicKeyParameters.getEncoded(t, rho);
+        return cloneWithCheck(MLKEMPublicKeyParameters.getEncoded(t, rho));
     }
 
     public MLKEMPublicKeyParameters getPublicKeyParameters()
@@ -183,21 +199,55 @@ public class MLKEMPrivateKeyParameters
 
     public byte[] getRho()
     {
-        return Util.clone(rho);
+        return cloneWithCheck(rho);
     }
 
     public byte[] getS()
     {
-        return Util.clone(s);
+        return cloneWithCheck(s);
     }
 
     public byte[] getT()
     {
-        return Util.clone(t);
+        return cloneWithCheck(t);
     }
 
     public byte[] getSeed()
     {
-        return Util.clone(seed);
+        return cloneWithCheck(seed);
     }
+
+    /**
+     * Zeroize the secret key material held by this object. Objects derived from this one, for example
+     * through {@link #withPreferredFormat(int)}, hold their own copies and are not affected.
+     */
+    public synchronized void destroy()
+    {
+        if (!destroyed)
+        {
+            destroyed = true;
+            Util.clear(s);
+            Util.clear(hpk);
+            Util.clear(nonce);
+            Util.clear(t);
+            Util.clear(rho);
+            Util.clear(seed);
+        }
+    }
+
+    public boolean isDestroyed()
+    {
+        return destroyed;
+    }
+
+    private byte[] cloneWithCheck(byte[] fieldValue)
+    {
+        byte[] rv = Util.clone(fieldValue);
+        if (destroyed)
+        {
+            throw new IllegalStateException("key destroyed");
+        }
+
+        return rv;
+     }
 }

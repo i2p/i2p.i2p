@@ -129,8 +129,8 @@ Public domain except as listed below:
    See licenses/LICENSE-Apache2.0.txt
 
    ML-KEM:
-   Bouncy Castle Java 1.84
-   Copyright (c) 2000-2023 The Legion Of The Bouncy Castle Inc. (https://www.bouncycastle.org)
+   Bouncy Castle Java 1.87
+   Copyright (c) 2000-2026 The Legion Of The Bouncy Castle Inc. (https://www.bouncycastle.org)
    See licenses/LICENSE-Bouncycastle.txt
 
 

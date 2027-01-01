@@ -1,13 +1,10 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.params;
 
 import java.util.Arrays;
 
+import org.bouncycastle.crypto.kems.mlkem.MLKEMEngine;
 import org.bouncycastle.util.Util;
 
-/**
- * @deprecated use org.bouncycastle.crypto.params.MLKEMKeyPublicKeyParameters
- */
-@Deprecated
 public class MLKEMPublicKeyParameters
     extends MLKEMKeyParameters
 {
@@ -23,7 +20,7 @@ public class MLKEMPublicKeyParameters
     {
         super(false, params);
 
-        MLKEMEngine engine = params.getEngine();
+        MLKEMEngine engine = MLKEMEngine.getInstance(params);
 
         if (t.length != engine.getPolyVecBytes())
         {
@@ -47,7 +44,7 @@ public class MLKEMPublicKeyParameters
     {
         super(false, params);
 
-        MLKEMEngine engine = params.getEngine();
+        MLKEMEngine engine = MLKEMEngine.getInstance(params);
 
         if (encoding.length != engine.getIndCpaPublicKeyBytes())
         {

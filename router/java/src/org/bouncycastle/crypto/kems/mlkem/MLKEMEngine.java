@@ -1,14 +1,21 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.kems.mlkem;
 
 import java.security.SecureRandom;
 import java.util.Arrays;
 
+import org.bouncycastle.crypto.CryptoServicePurpose;
 import org.bouncycastle.crypto.digests.SHA3Digest;
 import org.bouncycastle.crypto.digests.SHAKEDigest;
+import org.bouncycastle.crypto.params.MLKEMParameters;
+import org.bouncycastle.crypto.params.MLKEMPrivateKeyParameters;
+import org.bouncycastle.crypto.params.MLKEMPublicKeyParameters;
 import org.bouncycastle.util.Util;
 
-class MLKEMEngine
+public class MLKEMEngine
 {
+    public final static int SymBytes = 32; // Number of bytes for Hashes and Seeds
+    public final static int SeedBytes = SymBytes * 2;
+
     private final MLKEMIndCpa indCpa;
 
     // constant parameters
@@ -16,14 +23,11 @@ class MLKEMEngine
     final static int Q = 3329;
     final static int Qinv = 62209;
 
-    final static int SymBytes = 32; // Number of bytes for Hashes and Seeds
     final static int SharedSecretBytes = 32; // Number of Bytes for Shared Secret
 
     final static int PolyBytes = 384;
 
     final static int Eta2 = 2;
-
-    final static int SeedBytes = SymBytes * 2;
 
     private final int K;
     private final int PolyVecBytes;
@@ -35,57 +39,18 @@ class MLKEMEngine
     private final int SecretKeyBytes;
     private final int CipherTextBytes;
 
-    int getCipherTextBytes()
+    private static final MLKEMEngine[] engines = new MLKEMEngine[] {
+        new MLKEMEngine(MLKEMParameters.ml_kem_512.getK()),
+        new MLKEMEngine(MLKEMParameters.ml_kem_768.getK()),
+        new MLKEMEngine(MLKEMParameters.ml_kem_1024.getK())
+    };
+
+    public static MLKEMEngine getInstance(MLKEMParameters mlkemParameters)
     {
-        return CipherTextBytes;
+        return engines[mlkemParameters.getK() - 2];
     }
 
-    int getSecretKeyBytes()
-    {
-        return SecretKeyBytes;
-    }
-
-    int getIndCpaPublicKeyBytes()
-    {
-        return IndCpaPublicKeyBytes;
-    }
-
-    int getIndCpaSecretKeyBytes()
-    {
-        return IndCpaSecretKeyBytes;
-    }
-
-    int getPublicKeyBytes()
-    {
-        return getIndCpaPublicKeyBytes();
-    }
-
-    int getPolyCompressedBytes()
-    {
-        return PolyCompressedBytes;
-    }
-
-    int getK()
-    {
-        return K;
-    }
-
-    int getPolyVecBytes()
-    {
-        return PolyVecBytes;
-    }
-
-    int getPolyVecCompressedBytes()
-    {
-        return PolyVecCompressedBytes;
-    }
-
-    int getEta1()
-    {
-        return Eta1;
-    }
-
-    MLKEMEngine(int k)
+    private MLKEMEngine(int k)
     {
         this.K = k;
         switch (k)
@@ -118,12 +83,62 @@ class MLKEMEngine
         this.indCpa = new MLKEMIndCpa(this);
     }
 
-    boolean checkModulus(byte[] t)
+    public int getCipherTextBytes()
+    {
+        return CipherTextBytes;
+    }
+
+    int getSecretKeyBytes()
+    {
+        return SecretKeyBytes;
+    }
+
+    public int getIndCpaPublicKeyBytes()
+    {
+        return IndCpaPublicKeyBytes;
+    }
+
+    public int getIndCpaSecretKeyBytes()
+    {
+        return IndCpaSecretKeyBytes;
+    }
+
+    int getPublicKeyBytes()
+    {
+        return getIndCpaPublicKeyBytes();
+    }
+
+    int getPolyCompressedBytes()
+    {
+        return PolyCompressedBytes;
+    }
+
+    int getK()
+    {
+        return K;
+    }
+
+    public int getPolyVecBytes()
+    {
+        return PolyVecBytes;
+    }
+
+    int getPolyVecCompressedBytes()
+    {
+        return PolyVecCompressedBytes;
+    }
+
+    int getEta1()
+    {
+        return Eta1;
+    }
+
+    public boolean checkModulus(byte[] t)
     {
         return PolyVec.checkModulus(this, t) < 0;
     }
 
-    boolean checkPrivateKey(byte[] encoding)
+    public boolean checkPrivateKey(byte[] encoding)
     {
         int k = getK(), k384 = k * 384, k768 = k * 768;
 
@@ -175,12 +190,12 @@ class MLKEMEngine
 
     static void hash_G(byte[] input, byte[] output)
     {
-        implDigest(new SHA3Digest(512), input, 0, input.length, output, 0);
+        implDigest(new SHA3Digest(512, CryptoServicePurpose.INTERNAL), input, 0, input.length, output, 0);
     }
 
     private static void hash_H(byte[] inBuf, int inOff, int inLen, byte[] outBuf, int outOff)
     {
-        implDigest(new SHA3Digest(256), inBuf, inOff, inLen, outBuf, outOff);
+        implDigest(new SHA3Digest(256, CryptoServicePurpose.INTERNAL), inBuf, inOff, inLen, outBuf, outOff);
     }
 
     private static void implDigest(SHA3Digest digest, byte[] inBuf, int inOff, int inLen, byte[] outBuf, int outOff)
@@ -189,7 +204,7 @@ class MLKEMEngine
         digest.doFinal(outBuf, outOff);
     }
 
-    byte[][] kemEncrypt(MLKEMPublicKeyParameters publicKey, byte[] randBytes)
+    public byte[][] kemEncrypt(MLKEMPublicKeyParameters publicKey, byte[] randBytes)
     {
         byte[] encapKey = publicKey.getEncoded();
 
@@ -217,7 +232,7 @@ class MLKEMEngine
         return outBuf;
     }
 
-    byte[] kemDecrypt(MLKEMPrivateKeyParameters privateKey, byte[] cipherText)
+    public byte[] kemDecrypt(MLKEMPrivateKeyParameters privateKey, byte[] cipherText)
     {
         byte[] decapKey = privateKey.getEncoded();
 
@@ -233,12 +248,12 @@ class MLKEMEngine
 
         int fail = constantTimeZeroOnEqual(cipherText, cmp);
 
-        // if ciphertexts do not match, “implicitly reject”
+        // if ciphertexts do not match, "implicitly reject"
         {
             byte[] implicit_rejection = new byte[SharedSecretBytes];
 
             // J(z||c)
-            SHAKEDigest xof = new SHAKEDigest(256);
+            SHAKEDigest xof = new SHAKEDigest(256, CryptoServicePurpose.INTERNAL);
             xof.update(decapKey, SecretKeyBytes - SymBytes, SymBytes);
             xof.update(cipherText, 0, CipherTextBytes);
             xof.doFinal(implicit_rejection, 0, SharedSecretBytes);

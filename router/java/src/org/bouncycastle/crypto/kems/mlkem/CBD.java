@@ -1,4 +1,4 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.kems.mlkem;
 
 import org.bouncycastle.util.Pack;
 

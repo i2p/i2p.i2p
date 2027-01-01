@@ -1,7 +1,9 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.kems.mlkem;
 
 import java.util.Arrays;
 
+import org.bouncycastle.crypto.CryptoServicePurpose;
+import org.bouncycastle.crypto.Xof;
 import org.bouncycastle.crypto.digests.SHAKEDigest;
 import org.bouncycastle.util.Util;
 
@@ -43,7 +45,7 @@ class MLKEMIndCpa
         }
         generateMatrixA(matrixA, buf, false);
 
-        SHAKEDigest xof = new SHAKEDigest(256);
+        SHAKEDigest xof = new SHAKEDigest(256, CryptoServicePurpose.INTERNAL);
 
         byte nonce = 0;
         if (engine.getEta1() == 2)
@@ -126,7 +128,7 @@ class MLKEMIndCpa
         }
         generateMatrixA(matrixATransposed, seed, true);
 
-        SHAKEDigest xof = new SHAKEDigest(256);
+        SHAKEDigest xof = new SHAKEDigest(256, CryptoServicePurpose.INTERNAL);
 
         if (engine.getEta1() == 2)
         {
@@ -245,7 +247,7 @@ class MLKEMIndCpa
     void generateMatrixA(PolyVec[] aMatrix, byte[] seed, boolean transpose)
     {
         int K = engine.getK();
-        SHAKEDigest xof = new SHAKEDigest(128);
+        SHAKEDigest xof = new SHAKEDigest(128, CryptoServicePurpose.INTERNAL);
 
         byte[] buf = new byte[NUM_MATRIX_BLOCKS * SHAKE128_RATE + 2];
         for (int i = 0; i < K; i++)
@@ -267,25 +269,33 @@ class MLKEMIndCpa
                     xof.update((byte)i);
                 }
 
-                int buflen = NUM_MATRIX_BLOCKS * SHAKE128_RATE;
-                xof.doOutput(buf, 0, buflen);
-
-                int ctr = rejectionSampling(aMatrix[i].getVectorIndex(j), 0, MLKEMEngine.N, buf, buflen);
-                while (ctr < MLKEMEngine.N)
-                {
-                    int off = buflen % 3;
-                    for (int k = 0; k < off; k++)
-                    {
-                        buf[k] = buf[buflen - off + k];
-                    }
-
-                    xof.doOutput(buf, off, SHAKE128_RATE * 2);
-
-                    buflen = off + SHAKE128_RATE;
-                    // Error in code Section Unsure
-                    ctr += rejectionSampling(aMatrix[i].getVectorIndex(j), ctr, MLKEMEngine.N - ctr, buf, buflen);
-                }
+                sampleNtt(xof, aMatrix[i].getVectorIndex(j), buf);
             }
+        }
+    }
+
+    /**
+     * FIPS 203 Algorithm 7 (SampleNTT): fill a with coefficients rejection sampled from the XOF output, read as one
+     * continuous stream. buf must hold at least NUM_MATRIX_BLOCKS * SHAKE128_RATE + 2 bytes.
+     */
+    static void sampleNtt(Xof xof, Poly a, byte[] buf)
+    {
+        int buflen = NUM_MATRIX_BLOCKS * SHAKE128_RATE;
+        xof.doOutput(buf, 0, buflen);
+
+        int ctr = rejectionSampling(a, 0, MLKEMEngine.N, buf, buflen);
+        while (ctr < MLKEMEngine.N)
+        {
+            int off = buflen % 3;
+            for (int k = 0; k < off; k++)
+            {
+                buf[k] = buf[buflen - off + k];
+            }
+
+            xof.doOutput(buf, off, SHAKE128_RATE);
+
+            buflen = off + SHAKE128_RATE;
+            ctr += rejectionSampling(a, ctr, MLKEMEngine.N - ctr, buf, buflen);
         }
     }
 

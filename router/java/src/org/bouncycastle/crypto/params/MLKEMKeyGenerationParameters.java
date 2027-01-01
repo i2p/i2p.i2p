@@ -1,13 +1,9 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.params;
 
 import java.security.SecureRandom;
 
 import org.bouncycastle.crypto.KeyGenerationParameters;
 
-/**
- * @deprecated use org.bouncycastle.crypto.params.MLKEMKeyGenerationParameters
- */
-@Deprecated
 public class MLKEMKeyGenerationParameters
     extends KeyGenerationParameters
 {

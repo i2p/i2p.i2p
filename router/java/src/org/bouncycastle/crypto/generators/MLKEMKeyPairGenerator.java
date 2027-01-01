@@ -1,15 +1,19 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.generators;
 
 import java.security.SecureRandom;
 
 import org.bouncycastle.crypto.AsymmetricCipherKeyPair;
 import org.bouncycastle.crypto.AsymmetricCipherKeyPairGenerator;
+import org.bouncycastle.crypto.CryptoServicePurpose;
+import org.bouncycastle.crypto.CryptoServicesRegistrar;
 import org.bouncycastle.crypto.KeyGenerationParameters;
+import org.bouncycastle.crypto.constraints.DefaultServiceProperties;
+import org.bouncycastle.crypto.kems.mlkem.MLKEMEngine;
+import org.bouncycastle.crypto.params.MLKEMKeyGenerationParameters;
+import org.bouncycastle.crypto.params.MLKEMParameters;
+import org.bouncycastle.crypto.params.MLKEMPrivateKeyParameters;
+import org.bouncycastle.crypto.params.MLKEMPublicKeyParameters;
 
-/**
- * @deprecated use org.bouncycastle.crypto.generators.MLKEMKeyPairGenerator
- */
-@Deprecated
 public class MLKEMKeyPairGenerator
     implements AsymmetricCipherKeyPairGenerator
 {
@@ -23,11 +27,13 @@ public class MLKEMKeyPairGenerator
         this.mlkemParams = ((MLKEMKeyGenerationParameters)param).getParameters();
         this.random = param.getRandom();
 
+        CryptoServicesRegistrar.checkConstraints(new DefaultServiceProperties("ML-KEMKeyGen",
+            mlkemParams.getClassicalSecurityStrength(), mlkemParams, CryptoServicePurpose.KEYGEN));
     }
 
     private AsymmetricCipherKeyPair genKeyPair()
     {
-        MLKEMEngine engine = mlkemParams.getEngine();
+        MLKEMEngine engine = MLKEMEngine.getInstance(mlkemParams);
 
         byte[][] keyPair = engine.generateKemKeyPair(random);
 

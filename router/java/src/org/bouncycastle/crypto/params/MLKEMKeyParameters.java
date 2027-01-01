@@ -1,11 +1,5 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.params;
 
-import org.bouncycastle.crypto.params.AsymmetricKeyParameter;
-
-/**
- * @deprecated use org.bouncycastle.crypto.params.MLKEMKeyParameters
- */
-@Deprecated
 public class MLKEMKeyParameters
     extends AsymmetricKeyParameter
 {

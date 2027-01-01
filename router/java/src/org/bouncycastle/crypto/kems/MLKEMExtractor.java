@@ -1,11 +1,12 @@
-package org.bouncycastle.pqc.crypto.mlkem;
+package org.bouncycastle.crypto.kems;
 
+import org.bouncycastle.crypto.CryptoServicePurpose;
+import org.bouncycastle.crypto.CryptoServicesRegistrar;
 import org.bouncycastle.crypto.EncapsulatedSecretExtractor;
+import org.bouncycastle.crypto.constraints.DefaultServiceProperties;
+import org.bouncycastle.crypto.kems.mlkem.MLKEMEngine;
+import org.bouncycastle.crypto.params.MLKEMPrivateKeyParameters;
 
-/**
- * @deprecated use org.bouncycastle.crypto.kems.MLKEMExtractor
- */
-@Deprecated
 public class MLKEMExtractor
     implements EncapsulatedSecretExtractor
 {
@@ -19,8 +20,11 @@ public class MLKEMExtractor
             throw new NullPointerException("'privateKey' cannot be null");
         }
 
+        CryptoServicesRegistrar.checkConstraints(new DefaultServiceProperties("ML-KEM",
+            privateKey.getParameters().getClassicalSecurityStrength(), privateKey, CryptoServicePurpose.DECRYPTION));
+
         this.privateKey = privateKey;
-        this.engine = privateKey.getParameters().getEngine();
+        this.engine = MLKEMEngine.getInstance(privateKey.getParameters());
     }
 
     public byte[] extractSecret(byte[] encapsulation)

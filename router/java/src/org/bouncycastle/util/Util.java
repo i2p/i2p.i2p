@@ -4,6 +4,9 @@ import java.util.Arrays;
 
 import net.i2p.data.DataHelper;
 
+/**
+ * I2P utilities to minimize bouncycastle dependencies
+ */
 public class Util
 {
     public static byte[] clone(byte[] a)
@@ -53,5 +56,13 @@ public class Util
     public static boolean constantTimeAreEqual(int len, byte[] a, int aOff, byte[] b, int bOff)
     {
         return DataHelper.eqCT(a, aOff, b, bOff, len);
+    }
+
+    /**
+     * @since 0.9.72
+     */
+    public static void clear(byte[] a)
+    {
+        Arrays.fill(a, (byte) 0);
     }
 }
