@@ -581,7 +581,9 @@ public class PeerProfile {
         if (measuredPeriod >= 60*1000) {
             // so we don't call random() twice
             boolean shouldDecay =  decay && _context.random().nextInt(DEGRADE_PROBABILITY) <= 0;
-            long tot = _peakThroughputCurrentTotal;
+            // Normalize the bytes accumulated over measuredPeriod to bytes per minute,
+            // since _peakThroughput[] is stored in bytes per minute.
+            float tot = ((float) _peakThroughputCurrentTotal * (60 * 1000)) / measuredPeriod;
             float lowPeak = _peakThroughput[THROUGHPUT_COUNT-1];
             if (tot > lowPeak) {
                 for (int i = 0; i < THROUGHPUT_COUNT; i++) {
