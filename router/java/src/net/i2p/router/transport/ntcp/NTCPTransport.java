@@ -1895,8 +1895,10 @@ public class NTCPTransport extends TransportImpl {
             v4Disabled = false;
             v6Disabled = false;
         }
-        boolean hasV4 = !fwV4 && getCurrentAddress(false) != null;
-        boolean hasV6 = !fwV6 && (getCurrentAddress(true) != null || config == IPV6_FORCE_ON);
+        RouterAddress v4Addr = getCurrentAddress(false);
+        RouterAddress v6Addr = getCurrentAddress(true);
+        boolean hasV4 = !fwV4 && v4Addr != null && v4Addr.getHost() != null;
+        boolean hasV6 = !fwV6 && ((v6Addr != null && v6Addr.getHost() != null) || config == IPV6_FORCE_ON);
         boolean showFirewalled = !_context.getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP) &&
                                  _context.router().getUptime() > 10*60*1000;
         if (!hasV4 && !hasV6) {
@@ -1958,7 +1960,7 @@ public class NTCPTransport extends TransportImpl {
         if (v6OK)
             return showFirewalled ? Status.IPV4_FIREWALLED_IPV6_OK : Status.IPV4_UNKNOWN_IPV6_OK;
         if (v4Disabled)
-            return Status.IPV4_DISABLED_IPV6_UNKNOWN;
+            return showFirewalled ? Status.IPV4_DISABLED_IPV6_FIREWALLED : Status.IPV4_DISABLED_IPV6_UNKNOWN;
         //if (v6Disabled)
         //    return Status.UNKNOWN;
         return showFirewalled ? Status.REJECT_UNSOLICITED : Status.UNKNOWN;
