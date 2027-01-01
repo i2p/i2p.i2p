@@ -1,10 +1,36 @@
+2027-01-01 zzz
+ * Crypto: Update bouncycastle MLKEM to 1.84
+ * i2ptunnel: More IRC format validation (GH #233)
+ * NTCP: Fix getReachabilityStatus() for outbound-only addresses (GH #363)
+ * Profiles: Fix peak throughput calculation (GH #362)
+
+2026-12-31 zzz
+ * Profiles:
+   - Calculate thresholds without expired profiles (GH #361)
+   - Improve integration calculator (GH #361)
+   - Do not expand profile in dbLookupFailed()
+ * Tunnels: Fix classification of NTCP outbound-only addresses (GH #214 #336)
+
+2026-12-30 zzz
+ * i2psnark: BDecoder improvements (GH #280 #323)
+ * i2ptunnel: un-deprecate P384 and P521 in UI
+ * Noise: Don't clone Poly1305 (GH #225)
+ * SSU: Recalculate _rcvHeaderEncryptKey2 after getting retry response to session request
+ * Tunnels: Fix missed wakeups in BuildExecutor (GH #256)
+
+2026-12-29 zzz
+ * SSU: Handle retransmitted session request with bad token (GH #344)
+ * Transports: Improve address selection for inbound RI
+
 2026-12-28 zzz
  * i2psnark: Fix escaping of sizes in error messages
  * NetDB: Do not send unencrypted LS DLM through client tunnels
  * Noise: Clone key byte arrays in DHStates
  * NTCP: Enter probing-resistance phase in more cases (GH #223)
  * SAM: Fix handling of UTF-8 supplementary characters (GH #236)
- * SSU: Do not ban peer on expired inbound handshake mid-retry (GH #228)
+ * SSU:
+   - Do not ban peer on expired inbound handshake mid-retry (GH #228)
+   - Respond with termination on missing address for address type
  * Streaming:
    - Reduce max ack delays based on RTT
    - Reduce threshold for requesting immediate ack
