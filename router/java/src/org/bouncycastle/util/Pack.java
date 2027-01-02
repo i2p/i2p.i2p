@@ -241,9 +241,9 @@ public abstract class Pack
      * for the short final block of a big-endian sponge, where the bytes the block has occupy the
      * top of the rate word and the remainder of that word is padding - so both conversions work
      * against the high end of the word rather than the low one. The callers are the Ascon v1.2
-     * classes ({@link org.bouncycastle.crypto.engines.AsconEngine},
-     * {@link org.bouncycastle.crypto.digests.AsconDigest},
-     * {@link org.bouncycastle.crypto.digests.AsconXof}), all three now deprecated: final Ascon is
+     * classes ({org.bouncycastle.crypto.engines.AsconEngine},
+     * {org.bouncycastle.crypto.digests.AsconDigest},
+     * {org.bouncycastle.crypto.digests.AsconXof}), all three now deprecated: final Ascon is
      * little-endian and goes through {@link #longToLittleEndian_Low(long, byte[], int, int)}.
      * <p>
      * <code>len</code> must be 1..8, and nothing enforces it. The first store sits ahead of the

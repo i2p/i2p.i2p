@@ -12,7 +12,7 @@ import org.bouncycastle.util.Memoable;
  * <p>
  * Note: the 224-bit variant provides 112 bits of security (NIST IR 8547, Table 8) and is
  * disallowed under SP 800-131A after 2030. A
- * {@link org.bouncycastle.crypto.constraints.BitsOfSecurityConstraint} of 128 refuses it.
+ * {org.bouncycastle.crypto.constraints.BitsOfSecurityConstraint} of 128 refuses it.
  * </p>
  */
 public class SHA3Digest
